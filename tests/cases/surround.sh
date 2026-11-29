@@ -8,6 +8,10 @@ expect default.scm $'hello\n' "ems(" $'(hello)\n'
 expect default.scm $'(hello)\n' "llmd(" $'hello\n'
 expect default.scm $'(hello)\n' "llmr([" $'[hello]\n'
 expect default.scm $'(hello)\n' "llmdq" $'(hello)\n'
+expect default.scm $'"hello"\n' 'llmd"' $'hello\n'
+expect default.scm $'"hello"\n' "llmr\"'" $'\'hello\'\n'
+expect default.scm $'*hello*\n' "llmd*" $'hello\n'
+expect default.scm $'hello\n' 'llmd"' $'hello\n'
 expect default.scm $'hello\n' "emw(" $'hello\n'
 
 # m d is not repeatable itself: . repeats the delete its callback ran, on the

@@ -2,8 +2,8 @@
 
 (define helix/plugin "cvlmtg/helix.hume")
 
-(unless (hume-version>=? 0 20 0)
-  (error (string-append helix/plugin ": requires HUME 0.20.0 or later")))
+(unless (hume-version>=? 0 23 0)
+  (error (string-append helix/plugin ": requires HUME 0.23.0 or later")))
 
 (unless (member "core:stdlib" (declared-plugins))
   (error (string-append helix/plugin ": requires core:stdlib — (load-plugin! \"core:stdlib\") before (load-plugin! \"" helix/plugin "\")")))
@@ -805,19 +805,10 @@
 
 ;; ── Surround ──────────────────────────────────────────────────────────────────
 
-;;; The native `surround-*` command that selects the pair for a delimiter,
-;;; opening or closing. #f for any other character, and for the #f a
-;;; cancelled read hands back, so callers skip it.
-(define (helix/surround-cmd-for ch)
-  (cond
-    ((memv ch '(#\( #\))) "surround-paren")
-    ((memv ch '(#\[ #\])) "surround-bracket")
-    ((memv ch '(#\{ #\})) "surround-brace")
-    ((memv ch '(#\< #\>)) "surround-angle")
-    ((eqv? ch #\")         "surround-double-quote")
-    ((eqv? ch #\')         "surround-single-quote")
-    ((eqv? ch #\`)         "surround-backtick")
-    (else #f)))
+;;; Selects the pair of `ch` around each selection as two cursors. #f when
+;;; no pair is found, and for the #f a cancelled read hands back.
+(define (helix/select-pair! pane ch)
+  (and ch (call! "surround-select" pane ch)))
 
 ;;; Selects the pair as two cursors, then deletes them. Not #:repeatable:
 ;;; `.` repeats the `delete` the callback ran, on the pair the recorded
@@ -827,10 +818,8 @@
   (lambda (pane)
     (on-next-char!
       (lambda (ch)
-        (let ((cmd (helix/surround-cmd-for ch)))
-          (when cmd
-            (call! cmd pane)
-            (call! "delete" pane)))))))
+        (when (helix/select-pair! pane ch)
+          (call! "delete" pane))))))
 
 ;;; Selects the pair, then reads the new character for `replace`, which maps
 ;;; it onto each end: `[` over a `(` pair gives `[` and `]`.
@@ -839,12 +828,10 @@
   (lambda (pane)
     (on-next-char!
       (lambda (ch)
-        (let ((cmd (helix/surround-cmd-for ch)))
-          (when cmd
-            (call! cmd pane)
-            (on-next-char!
-              (lambda (new)
-                (when new (call! "replace" pane new))))))))))
+        (when (helix/select-pair! pane ch)
+          (on-next-char!
+            (lambda (new)
+              (when new (call! "replace" pane new)))))))))
 
 ;; ── Blank lines ───────────────────────────────────────────────────────────────
 
