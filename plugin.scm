@@ -1223,15 +1223,25 @@
   (lambda (pane arg force)
     (helix/close-buffers! (helix/named-buffers pane (helix/words arg)) force)))
 
+;;; A typed command's procedure that runs `proc` with the pane and whether `!`
+;;; was given. HUME passes `!` only to a procedure that also takes the
+;;; argument, so this one takes it and refuses any.
+(define (helix/force-only name proc)
+  (lambda (pane arg force)
+    (if arg
+        (log! 'error (string-append name ": takes no argument"))
+        (proc pane force))))
+
 (helix/define-typed! '("buffer-close-others" "bco" "bcloseother")
   "Close every buffer but this one; ! discards unsaved changes."
-  (lambda (pane force)
-    (helix/close-buffers! (filter (lambda (buffer) (not (helix/same-buffer? buffer pane))) (buffers))
-                          force)))
+  (helix/force-only "buffer-close-others"
+    (lambda (pane force)
+      (helix/close-buffers! (filter (lambda (buffer) (not (helix/same-buffer? buffer pane))) (buffers))
+                            force))))
 
 (helix/define-typed! '("buffer-close-all" "bca" "bcloseall")
   "Close every buffer; ! discards unsaved changes."
-  (lambda (pane force) (helix/close-buffers! (buffers) force)))
+  (helix/force-only "buffer-close-all" (lambda (pane force) (helix/close-buffers! (buffers) force))))
 
 (helix/define-typed! '("buffer-next")
   "Switch to the next buffer."

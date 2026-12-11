@@ -17,6 +17,10 @@ expect default.scm $'a\n' ":bclose<ret>iX<esc>" $'X\n'
 expect default.scm $'a\n' ":e other.txt<ret>:bco<ret>:bn<ret>iX<esc>" $'X\n'
 expect default.scm $'a\n' ":e other.txt<ret>:bca<ret>:bn<ret>iX<esc>" $'X\n'
 expect default.scm $'a\n' "iY<esc>:e other.txt<ret>:bca<ret>:bn<ret>iX<esc>" $'XYa\n'
+expect default.scm $'a\n' "iY<esc>:e other.txt<ret>:bco!<ret>:bn<ret>iX<esc>" $'X\n'
+expect default.scm $'a\n' "iY<esc>:e other.txt<ret>:bca!<ret>:bn<ret>iX<esc>" $'X\n'
+# Neither takes an argument, so one closes nothing.
+expect default.scm $'a\n' ":e other.txt<ret>:bca x<ret>:bn<ret>iX<esc>" $'Xa\n'
 expect default.scm $'a\n' ":e other.txt<ret>:buffer-next<ret>iX<esc>" $'Xa\n'
 expect default.scm $'a\n' ":e other.txt<ret>:buffer-previous<ret>iX<esc>" $'Xa\n'
 
