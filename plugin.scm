@@ -688,10 +688,6 @@
 
 ;; ── Filtering selections ──────────────────────────────────────────────────────
 
-(define (helix/spans pane)
-  (map (lambda (sel) (cons (selection-start-char sel) (selection-end-char sel)))
-       (buffer-selections pane)))
-
 ;;; Removes the selections starting at one of `starts`. A script can only
 ;;; remove the primary selection, so the primary is cycled onto each in turn.
 (define (helix/drop-selections! pane starts)
@@ -709,37 +705,23 @@
           (call! "remove-primary-selection" pane)
           (loop))))))
 
-;;; The spans of `before` that hold a span of `after`. Both lists are sorted
-;;; and disjoint, as selections are, so one walk pairs them.
-(define (helix/spans-holding before after)
-  (let loop ((before before) (after after) (out '()))
-    (cond ((or (null? before) (null? after)) (reverse out))
-          ((< (car (car after)) (car (car before))) (loop before (cdr after) out))
-          ((<= (cdr (car after)) (cdr (car before))) (loop (cdr before) after (cons (car before) out)))
-          (else (loop (cdr before) after out)))))
-
-;;; Steel has no regex, so `sift-within` finds the matches: it drops the
-;;; selections with none and narrows the rest, and `undo-selection-change`
-;;; then restores them. When nothing changes, either no selection matched or
-;;; each matched whole, and both leave every selection in place.
+;;; Keeps the selections the prompted regex matches inside, or with
+;;; `keep-matching` #f removes them. A filter that would leave no selection
+;;; changes nothing.
 (define (helix/filter-selections! pane label keep-matching)
   (prompt! pane label
     (lambda (pattern)
       (when (and pattern (> (string-length pattern) 0))
-        (let ((before (helix/spans pane)))
-          (call! "sift-within" pane pattern)
-          (let ((after (helix/spans pane)))
-            (unless (equal? after before)
-              (call! "undo-selection-change" pane)
-              (let* ((matched (list->set (make-default-comparator) (map car (helix/spans-holding before after))))
-                     (drop (filter (lambda (start)
-                                     (if keep-matching
-                                         (not (set-contains? matched start))
-                                         (set-contains? matched start)))
-                                   (map car before))))
-                (if (= (length drop) (length before))
-                    (log! 'error "no selections remaining")
-                    (helix/drop-selections! pane drop))))))))))
+        (let ((re (guard (e (#t (log! 'error (error-text e)) #f)) (regex pattern))))
+          (when re
+            (let* ((sels (buffer-selections pane))
+                   (drop (filter (lambda (sel)
+                                   (let ((matched (pair? (string-matches (helix/selection-text pane sel) re))))
+                                     (if keep-matching (not matched) matched)))
+                                 sels)))
+              (if (= (length drop) (length sels))
+                  (log! 'error "no selections remaining")
+                  (helix/drop-selections! pane (map selection-start-char drop))))))))))
 
 (define-command! "helix/keep-selections"
   "Keep only the selections a regex matches inside."

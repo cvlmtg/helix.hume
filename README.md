@@ -258,7 +258,6 @@ stay, and so do `K`, `g n`, `g p` and `G` unless your `init.scm` binds them as
   a plugin can't set selections one by one.
 - **On a one-character selection, `R`, `Space R`, `Alt-(`/`Alt-)` and `!`/`Alt-!` leave the
   cursor on the new text's last character** instead of selecting all of it.
-- **`K` and `Alt-K` change nothing when every selection is a single character.**
 - **In Extend mode with several selections, `g g` with a count and `g t`/`g c`/`g b` move each
   head as far as the primary one's**, where Helix's put every head on the same line. `g .`,
   `] g`/`[ g` and `] D`/`[ D` don't extend.
