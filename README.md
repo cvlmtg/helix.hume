@@ -269,8 +269,8 @@ stay, and so do `K`, `g n`, `g p` and `G` unless your `init.scm` binds them as
 - **`Ctrl-c` stops a running `|`**, as in HUME, instead of toggling comments, which are on
   `Space c`.
 - **Helix keys a plugin can't build** stay unbound:
-  - `S` (split on a regex): Steel has no regex, and HUME can only narrow selections to the
-    matches.
+  - `S` (split on a regex): HUME can only narrow selections to the matches, and a plugin
+    can't set a selection's ends.
   - `Alt-x`, `Alt-:`, `Alt--` and `Alt-_`: a plugin can't set a selection's ends.
   - `Alt-o`/`Alt-i`/`Alt-p`/`Alt-n` and the other syntax-tree selections: HUME gives plugins
     no syntax tree.
