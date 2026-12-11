@@ -17,7 +17,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="$REPO_ROOT/tests/config"
 
 PLUGIN_NAME="cvlmtg/helix.hume"
-MIN_HUME_VERSION="0.23.0" # keep in step with README's Requirements section and plugin.scm's load-time check
+MIN_HUME_VERSION="0.24.0" # keep in step with README's Requirements section and plugin.scm's load-time check
 
 # ── Resolving which `hume` to drive ─────────────────────────────────────────
 #
@@ -85,9 +85,9 @@ _hume_check_version() {
 # run_hume <config> <input> <keys> [<base>]
 #
 # Runs hume on a file holding <input>, with tests/config/<config> (its
-# @PLUGIN@ replaced by $PLUGIN_NAME) as init.scm, replaying <keys> in HUME's
-# key-stream notation (`<esc>`, `<ret>`, `<c-h>`, `<a-.>`; a space is a
-# space). With <base>, the file sits in a git repository whose HEAD holds
+# @PLUGIN@ replaced by $PLUGIN_NAME and @PLUGIN_DIR@ by this working copy's
+# path) as init.scm, replaying <keys> in HUME's key-stream notation (`<esc>`,
+# `<ret>`, `<c-h>`, `<a-.>`; a space is a space). With <base>, the file sits in a git repository whose HEAD holds
 # <base> as its committed text. Sets OUTPUT to the buffer it saved and LOG to
 # its messages, trace lines left out.
 run_hume() {
@@ -95,7 +95,7 @@ run_hume() {
     work="$(mktemp -d)"
     mkdir -p "$work/data/hume/plugins/${PLUGIN_NAME%/*}"
     ln -s "$REPO_ROOT" "$work/data/hume/plugins/$PLUGIN_NAME"
-    sed -e "s|@PLUGIN@|$PLUGIN_NAME|g" "$CONFIG_DIR/$config" > "$work/init.scm"
+    sed -e "s|@PLUGIN_DIR@|$REPO_ROOT|g" -e "s|@PLUGIN@|$PLUGIN_NAME|g" "$CONFIG_DIR/$config" > "$work/init.scm"
     if [[ "$#" -ge 4 ]]; then
         printf '%s' "$4" > "$work/input.txt"
         git -C "$work" init -q

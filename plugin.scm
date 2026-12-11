@@ -2,8 +2,8 @@
 
 (define helix/plugin "cvlmtg/helix.hume")
 
-(unless (hume-version>=? 0 23 0)
-  (error (string-append helix/plugin ": requires HUME 0.23.0 or later")))
+(unless (hume-version>=? 0 24 0)
+  (error (string-append helix/plugin ": requires HUME 0.24.0 or later")))
 
 (unless (member "core:stdlib" (declared-plugins))
   (error (string-append helix/plugin ": requires core:stdlib — (load-plugin! \"core:stdlib\") before (load-plugin! \"" helix/plugin "\")")))
@@ -54,23 +54,10 @@
 
 ;;; `text` less one trailing line break.
 (define (helix/drop-final-newline text)
-  (if (ends-with? text "\n") (substring text 0 (- (string-length text) 1)) text))
+  (if (string-suffix? "\n" text) (substring text 0 (- (string-length text) 1)) text))
 
 (define (helix/same-buffer? a b)
   (equal? (buffer-key a) (buffer-key b)))
-
-;;; `xs` without repeats, keeping each value's first place.
-(define (helix/dedupe xs)
-  (let loop ((xs xs) (seen (hashset)) (out '()))
-    (cond ((null? xs) (reverse out))
-          ((hashset-contains? seen (car xs)) (loop (cdr xs) seen out))
-          (else (loop (cdr xs) (hashset-insert seen (car xs)) (cons (car xs) out))))))
-
-(define (helix/index-where pred xs)
-  (let loop ((xs xs) (i 0))
-    (cond ((null? xs) #f)
-          ((pred (car xs)) i)
-          (else (loop (cdr xs) (+ i 1))))))
 
 ;; ── Words ─────────────────────────────────────────────────────────────────────
 ;; Helix's w/e/b select from the cursor: on a bare cursor inside a word, w
@@ -285,8 +272,8 @@
 ;;; that is then kept clear of the margins.
 (define (helix/goto-window! pane count extend pick)
   (let* ((view (viewport-range pane))
-         (top (hash-ref view 'start-line))
-         (last-row (- (hash-ref view 'end-line) top 1))
+         (top (hashmap-ref view 'start-line))
+         (last-row (- (hashmap-ref view 'end-line) top 1))
          (margin (min (get-option "scroll-margin") (quotient last-row 2)))
          (line (max (+ top margin)
                     (min (+ top (- last-row margin))
@@ -326,9 +313,8 @@
   "Extend each selection to cover whole lines."
   (lambda (pane)
     (unless (selections-linewise? pane)
-      (let ((backward (not (call! "stdlib/find"
-                                  (lambda (sel) (>= (selection-head sel) (selection-anchor sel)))
-                                  (buffer-selections pane)))))
+      (let ((backward (not (find (lambda (sel) (>= (selection-head sel) (selection-anchor sel)))
+                                 (buffer-selections pane)))))
         (call! "select-line" pane 0 #t)
         (when backward (call! "flip-selections" pane))))))
 
@@ -351,20 +337,19 @@
 ;;; range, and the cursor lands on the last character of `selected`.
 (define (helix/rewrite-selections! pane parts)
   (edit-text! pane
-    (call! "stdlib/concat"
-      (map (lambda (sel part)
-             (let* ((start (selection-start-char sel))
-                    (last (max (selection-anchor sel) (selection-head sel)))
-                    (selected (cadr part))
-                    (n (string-length selected)))
-               (when (= n 0)
-                 (error "helix/rewrite-selections!: empty selected text"))
-               (list (hash 'start-char start 'end-char start 'text (car part))
-                     (hash 'start-char start 'end-char last 'text (substring selected 0 (- n 1)))
-                     (hash 'start-char last 'end-char (selection-end-char sel)
-                           'text (string-append (substring selected (- n 1) n) (caddr part))))))
-           (buffer-selections pane)
-           parts))))
+    (append-map (lambda (sel part)
+                  (let* ((start (selection-start-char sel))
+                         (last (max (selection-anchor sel) (selection-head sel)))
+                         (selected (cadr part))
+                         (n (string-length selected)))
+                    (when (= n 0)
+                      (error "helix/rewrite-selections!: empty selected text"))
+                    (list (hash 'start-char start 'end-char start 'text (car part))
+                          (hash 'start-char start 'end-char last 'text (substring selected 0 (- n 1)))
+                          (hash 'start-char last 'end-char (selection-end-char sel)
+                                'text (string-append (substring selected (- n 1) n) (caddr part))))))
+                (buffer-selections pane)
+                parts)))
 
 (define (helix/replace-selections! pane texts)
   (helix/rewrite-selections! pane (map (lambda (text) (list "" text "")) texts)))
@@ -466,12 +451,12 @@
         (let ((path (helix/path-at pane at)))
           (if path (list path) '()))
         (filter (lambda (path) (> (string-length path) 0))
-                (map trim (helix/selection-texts pane))))))
+                (map string-trim-both (helix/selection-texts pane))))))
 
 ;;; `path` with a leading `~/` taken from the home directory.
 (define (helix/expand-home path)
   (let ((home (home-dir)))
-    (if (and home (starts-with? path "~/"))
+    (if (and home (string-prefix? "~/" path))
         (path-join home (substring path 2 (string-length path)))
         path)))
 
@@ -480,12 +465,12 @@
 (define (helix/resolve-path pane path)
   (let ((path (helix/expand-home path))
         (file (buffer-path pane)))
-    (if (call! "stdlib/path-absolute?" path)
+    (if (path-absolute? path)
         path
-        (path-join (if file (parent-name file) (cwd)) path))))
+        (path-join (if file (path-parent file) (cwd)) path))))
 
 (define (helix/open-file! path)
-  (if (is-dir? path)
+  (if (dir? path)
       (log! 'error (string-append path " is a directory"))
       (switch-to-buffer! (focused-pane) (open-buffer! path))))
 
@@ -528,15 +513,15 @@
 (define (helix/git-hunks pane)
   (let ((file (buffer-path pane)))
     (and file
-         (let ((result (run-capture! "git" (list "-C" (parent-name file) "show"
-                                                 (string-append "HEAD:./" (file-name file))))))
-           (and (equal? (hash-ref result 'exit) 0)
-                (hash-ref (diff-buffer-lines pane (hash-ref result 'stdout)) 'hunks))))))
+         (let ((result (run-capture! "git" (list "-C" (path-parent file) "show"
+                                                 (string-append "HEAD:./" (path-file-name file))))))
+           (and (equal? (hashmap-ref result 'exit) 0)
+                (hashmap-ref (diff-buffer-lines pane (hashmap-ref result 'stdout)) 'hunks))))))
 
 ;;; Selects a hunk's lines, or puts a cursor where lines were removed.
 (define (helix/select-hunk! pane hunk)
-  (let ((lines (- (hash-ref hunk 'new-end-line) (hash-ref hunk 'new-start-line))))
-    (helix/goto-line! pane (helix/clamp-line pane (hash-ref hunk 'new-start-line)) #f)
+  (let ((lines (- (hashmap-ref hunk 'new-end-line) (hashmap-ref hunk 'new-start-line))))
+    (helix/goto-line! pane (helix/clamp-line pane (hashmap-ref hunk 'new-start-line)) #f)
     (when (> lines 0) (call! "select-line" pane 0 #f))
     (when (> lines 1) (call! "select-line" pane (- lines 1) #t))))
 
@@ -557,14 +542,14 @@
   (lambda (pane count)
     (helix/goto-change! pane
       (lambda (hunks line)
-        (helix/nth-or-last (filter (lambda (h) (> (hash-ref h 'new-start-line) line)) hunks) count)))))
+        (helix/nth-or-last (filter (lambda (h) (> (hashmap-ref h 'new-start-line) line)) hunks) count)))))
 
 (define-command! "helix/goto-prev-change"
   "Select the previous change against git's HEAD, or the count-th previous."
   (lambda (pane count)
     (helix/goto-change! pane
       (lambda (hunks line)
-        (helix/nth-or-last (reverse (filter (lambda (h) (< (hash-ref h 'new-start-line) line)) hunks))
+        (helix/nth-or-last (reverse (filter (lambda (h) (< (hashmap-ref h 'new-start-line) line)) hunks))
                            count)))))
 
 (define-command! "helix/goto-first-change"
@@ -580,7 +565,7 @@
 (define (helix/goto-diagnostic! pane pick)
   (let ((diagnostics (diagnostics-for-buffer pane)))
     (when (pair? diagnostics)
-      (helix/goto-offset! pane (hash-ref (pick diagnostics) 'start-char)))))
+      (helix/goto-offset! pane (hashmap-ref (pick diagnostics) 'start-char)))))
 
 (define-command! "helix/goto-first-diagnostic"
   "Go to the buffer's first diagnostic."
@@ -595,11 +580,12 @@
 (define (helix/diagnostic-items buffer)
   (let ((name (or (buffer-display-path buffer #:relative (cwd)) (buffer-name buffer))))
     (map (lambda (d)
-           (cons (string-append name ":" (number->string (+ (hash-ref d 'start-line) 1))
-                                ":" (number->string (+ (hash-ref d 'grapheme-col) 1))
-                                " " (symbol->string (hash-ref d 'severity))
-                                " " (string-replace (hash-ref d 'message) "\n" " "))
-                 (cons buffer (hash-ref d 'start-char))))
+           (cons (string-append name ":" (number->string (+ (hashmap-ref d 'start-line) 1))
+                                ":" (number->string (+ (hashmap-ref d 'grapheme-col) 1))
+                                " " (symbol->string (hashmap-ref d 'severity))
+                                " " (string-map (lambda (ch) (if (char=? ch #\newline) #\space ch))
+                                                (hashmap-ref d 'message)))
+                 (cons buffer (hashmap-ref d 'start-char))))
          (diagnostics-for-buffer buffer))))
 
 (define (helix/goto-diagnostic-item payload)
@@ -619,7 +605,7 @@
 (define-command! "helix/workspace-diagnostics-picker"
   "Pick one of the diagnostics of every open buffer and go to it."
   (lambda (pane)
-    (helix/diagnostics-picker! pane (call! "stdlib/concat" (map helix/diagnostic-items (buffers))))))
+    (helix/diagnostics-picker! pane (append-map helix/diagnostic-items (buffers)))))
 
 ;; ── History ───────────────────────────────────────────────────────────────────
 
@@ -627,11 +613,11 @@
 ;;; were made, stopping at either end with a message.
 (define (helix/step-history! pane steps)
   (let* ((tree (buffer-undo-tree pane))
-         (here (helix/index-where (lambda (rev) (hash-ref rev 'current?)) tree))
+         (here (list-index (lambda (rev) (hashmap-ref rev 'current?)) tree))
          (wanted (+ here steps))
          (target (max 0 (min (- (length tree) 1) wanted))))
     (unless (= target here)
-      (goto-revision! pane (hash-ref (list-ref tree target) 'id)))
+      (goto-revision! pane (hashmap-ref (list-ref tree target) 'id)))
     (unless (= target wanted)
       (log! 'info (if (< steps 0) "Already at oldest change" "Already at newest change")))))
 
@@ -652,19 +638,19 @@
 ;;; Where a hunk's change starts in the new text: its first changed word, else
 ;;; the column its first removed word had, else the start of its line.
 (define (helix/hunk-offset pane hunk)
-  (let* ((words (hash-ref hunk 'words))
-         (new (if words (hash-ref words 'new) '()))
-         (old (if words (hash-ref words 'old) '()))
-         (line (helix/clamp-line pane (hash-ref hunk 'new-start-line))))
+  (let* ((words (hashmap-ref hunk 'words))
+         (new (if words (hashmap-ref words 'new) '()))
+         (old (if words (hashmap-ref words 'old) '()))
+         (line (helix/clamp-line pane (hashmap-ref hunk 'new-start-line))))
     (if (pair? new)
-        (hash-ref (car new) 'start-char)
+        (hashmap-ref (car new) 'start-char)
         (+ (line->char-offset pane line)
            (if (pair? old)
-               (min (hash-ref (car old) 'start-char-col) (helix/line-length pane line))
+               (min (hashmap-ref (car old) 'start-char-col) (helix/line-length pane line))
                0)))))
 
 (define (helix/forget-buffer pane)
-  (set! helix/last-edits (hash-remove helix/last-edits (buffer-key pane)))
+  (set! helix/last-edits (hashmap-delete helix/last-edits (buffer-key pane)))
   (set! helix/modified-buffers
         (filter (lambda (other) (not (helix/same-buffer? other pane)))
                 helix/modified-buffers)))
@@ -678,25 +664,24 @@
       (set! helix/modified-buffers (cons pane helix/modified-buffers))
       (when (pair? changes)
         (set! helix/last-edits
-              (hash-insert helix/last-edits (buffer-key pane) (helix/hunk-offset pane (car changes))))))))
+              (hashmap-set helix/last-edits (buffer-key pane) (helix/hunk-offset pane (car changes))))))))
 
 (register-hook! 'on-buffer-close helix/forget-buffer)
 
 (define-command! "helix/goto-last-modification"
   "Go to where the buffer was last changed."
   (lambda (pane)
-    (let ((offset (hash-try-get helix/last-edits (buffer-key pane))))
+    (let ((offset (hashmap-ref/default helix/last-edits (buffer-key pane) #f)))
       (when offset
         (helix/goto-offset! pane (min offset (- (buffer-char-count pane) 1)))))))
 
 (define-command! "helix/goto-last-modified-file"
   "Switch to the most recently changed buffer other than this one."
   (lambda (pane)
-    (let ((target (call! "stdlib/find"
-                         (lambda (other)
-                           (and (buffer-live? other)
-                                (not (helix/same-buffer? other pane))))
-                         helix/modified-buffers)))
+    (let ((target (find (lambda (other)
+                          (and (buffer-live? other)
+                               (not (helix/same-buffer? other pane))))
+                        helix/modified-buffers)))
       (if target
           (switch-to-buffer! pane target)
           (log! 'error "no last modified buffer")))))
@@ -710,14 +695,14 @@
 ;;; Removes the selections starting at one of `starts`. A script can only
 ;;; remove the primary selection, so the primary is cycled onto each in turn.
 (define (helix/drop-selections! pane starts)
-  (let ((starts (list->hashset starts)))
+  (let ((starts (list->set (make-default-comparator) starts)))
     (let loop ()
       (let* ((sels (buffer-selections pane))
-             (target (helix/index-where
-                       (lambda (sel) (hashset-contains? starts (selection-start-char sel)))
+             (target (list-index
+                       (lambda (sel) (set-contains? starts (selection-start-char sel)))
                        sels)))
         (when target
-          (let cycle ((steps (modulo (- target (helix/index-where selection-primary? sels)) (length sels))))
+          (let cycle ((steps (modulo (- target (list-index selection-primary? sels)) (length sels))))
             (when (> steps 0)
               (call! "cycle-primary-forward" pane)
               (cycle (- steps 1))))
@@ -746,11 +731,11 @@
           (let ((after (helix/spans pane)))
             (unless (equal? after before)
               (call! "undo-selection-change" pane)
-              (let* ((matched (list->hashset (map car (helix/spans-holding before after))))
+              (let* ((matched (list->set (make-default-comparator) (map car (helix/spans-holding before after))))
                      (drop (filter (lambda (start)
                                      (if keep-matching
-                                         (not (hashset-contains? matched start))
-                                         (hashset-contains? matched start)))
+                                         (not (set-contains? matched start))
+                                         (set-contains? matched start)))
                                    (map car before))))
                 (if (= (length drop) (length before))
                     (log! 'error "no selections remaining")
@@ -771,10 +756,10 @@
 (define (helix/run-shell command)
   (let* ((shell (get-option "shell"))
          (result (run-capture! (car shell) (append (cdr shell) (list command)))))
-    (if (equal? (hash-ref result 'exit) 0)
-        (hash-ref result 'stdout)
+    (if (equal? (hashmap-ref result 'exit) 0)
+        (hashmap-ref result 'stdout)
         (begin
-          (log! 'error (string-append command ": " (hash-ref result 'stderr)))
+          (log! 'error (string-append command ": " (hashmap-ref result 'stderr)))
           #f))))
 
 ;;; Runs `command` once and rewrites each selection with `place` applied to
@@ -841,7 +826,7 @@
 ;;; go at the end of the text.
 (define (helix/add-blank-lines pane count below)
   (let* ((edge (if below max min))
-         (lines (helix/dedupe
+         (lines (delete-duplicates
                   (map (lambda (sel)
                          (char-offset->line pane (edge (selection-anchor sel) (selection-head sel))))
                        (buffer-selections pane))))
@@ -1158,9 +1143,9 @@
 (define helix/hume-ctrl-keys '("u" "d" "i" "o" "a" "c"))
 
 (define (helix/modified-key? key)
-  (and (> (string-length key) 1) (string-contains? key "-")))
+  (and (> (string-length key) 1) (string-contains key "-")))
 
-(let ((first-keys (map (lambda (b) (car (split-many (car b) " ")))
+(let ((first-keys (map (lambda (b) (car (string-split (car b) " ")))
                        (append helix/normal-bindings helix/present-bindings
                                (helix/under "ctrl-w" helix/window-bindings)))))
   (for-each (lambda (key) (bind-key! 'normal (string-append "ctrl-" key) "helix/nothing"))
@@ -1168,7 +1153,7 @@
                       (not (or (helix/modified-key? key)
                                (member key helix/hume-ctrl-keys)
                                (member (string-append "ctrl-" key) first-keys))))
-                    (helix/dedupe (append helix/hume-root-keys first-keys)))))
+                    (delete-duplicates (append helix/hume-root-keys first-keys)))))
 
 ;; ── Typed commands ────────────────────────────────────────────────────────────
 ;; Helix's typed commands under Helix's names. A script can't take over a
@@ -1180,11 +1165,11 @@
   (for-each (lambda (name) (define-typed-command! name doc proc)) names))
 
 (define (helix/words arg)
-  (if arg (split-whitespace arg) '()))
+  (if arg (call! "stdlib/whitespace-words" arg) '()))
 
 ;;; A typed command's single argument with surrounding spaces trimmed, or #f.
 (define (helix/single-arg arg)
-  (and arg (let ((text (trim arg))) (and (> (string-length text) 0) text))))
+  (and arg (let ((text (string-trim-both arg))) (and (> (string-length text) 0) text))))
 
 ;;; A 1-based number written in `text`, or #f.
 (define (helix/positive-number text)
@@ -1200,7 +1185,7 @@
 ;;; Splits a trailing `:line` or `:line:col` off `word`, giving (path line
 ;;; col) with #f for each part missing.
 (define (helix/split-position word)
-  (let* ((parts (split-many word ":"))
+  (let* ((parts (string-split word ":"))
          (n (length parts))
          (number-at (lambda (i) (and (>= i 1) (< i n) (helix/positive-number (list-ref parts i)))))
          (rejoin (lambda (k) (string-join (take parts k) ":"))))
@@ -1245,11 +1230,10 @@
       (filter (lambda (buffer)
                 (let ((path (buffer-path buffer))
                       (shown (buffer-display-path buffer #:relative (cwd))))
-                  (call! "stdlib/find"
-                         (lambda (name)
-                           (or (equal? name shown)
-                               (and path (equal? (path-join (cwd) (helix/expand-home name)) path))))
-                         names)))
+                  (any (lambda (name)
+                         (or (equal? name shown)
+                             (and path (equal? (path-join (cwd) (helix/expand-home name)) path))))
+                       names)))
               (buffers))))
 
 (helix/define-typed! '("buffer-close" "bc" "bclose")
@@ -1362,8 +1346,8 @@
     (if arg
         (let ((out (helix/run-shell arg)))
           (when out
-            (if (> (string-length (trim out)) 0)
-                (show-popup! pane (trim-end out) #:kind 'scrollable)
+            (if (> (string-length (string-trim-both out)) 0)
+                (show-popup! pane (string-trim-right out) #:kind 'scrollable)
                 (log! 'info "Command run"))))
         (log! 'error "sh: name a shell command to run"))))
 
@@ -1373,10 +1357,10 @@
     (let* ((path (helix/single-arg arg))
            (file (and path (helix/expand-home path))))
       (cond ((not path) (log! 'error "read: name a file to read"))
-            ((not (is-file? file))
+            ((not (file? file))
              (log! 'error (string-append "path is not a file: " path)))
             (else
-             (let ((text (read-port-to-string (open-input-file file))))
+             (let ((text (read-file file)))
                (edit-text! pane
                  (map (lambda (sel)
                         (hash 'start-char (selection-head sel) 'end-char (selection-head sel) 'text text))
@@ -1400,25 +1384,26 @@
 ;;; Re-wraps `text` to `width`, keeping its first line's prefix on every line
 ;;; and a blank line between paragraphs.
 (define (helix/reflow text width)
-  (let* ((ends-with-break (ends-with? text "\n"))
-         (lines (split-many (helix/drop-final-newline text) "\n"))
-         (prefix (helix/line-prefix (car lines)))
+  (let* ((ends-with-break (string-suffix? "\n" text))
+         (lines (string-split (helix/drop-final-newline text) "\n"))
+         (prefix (if (pair? lines) (helix/line-prefix (car lines)) ""))
          (strip (lambda (line)
-                  (if (starts-with? line prefix)
+                  (if (string-prefix? prefix line)
                       (substring line (string-length prefix) (string-length line))
-                      (trim line))))
+                      (string-trim-both line))))
          (paragraphs (let loop ((lines lines) (current '()) (done '()))
                        (let ((flush (if (null? current) done (cons (reverse current) done))))
                          (cond ((null? lines) (reverse flush))
-                               ((= (string-length (trim (strip (car lines)))) 0)
+                               ((= (string-length (string-trim-both (strip (car lines)))) 0)
                                 (loop (cdr lines) '() (cons '() flush)))
                                (else (loop (cdr lines) (cons (strip (car lines)) current) done))))))
-         (filled (map (lambda (paragraph)
-                        (if (null? paragraph)
-                            (list (trim-end prefix))
-                            (helix/fill-words (split-whitespace (string-join paragraph " ")) prefix width)))
-                      paragraphs)))
-    (string-append (string-join (call! "stdlib/concat" filled) "\n") (if ends-with-break "\n" ""))))
+         (filled (append-map (lambda (paragraph)
+                               (if (null? paragraph)
+                                   (list (string-trim-right prefix))
+                                   (helix/fill-words (call! "stdlib/whitespace-words" (string-join paragraph " "))
+                                                     prefix width)))
+                             paragraphs)))
+    (string-append (string-join filled "\n") (if ends-with-break "\n" ""))))
 
 (helix/define-typed! '("reflow")
   "Re-wrap each selection to the width given, or to 80 characters."
@@ -1441,22 +1426,21 @@
                                      (char-offset->line pane (- (selection-end-char sel) 1))))
                              (buffer-selections pane)))
                  (touched (filter (lambda (hunk)
-                                    (let ((start (hash-ref hunk 'new-start-line))
-                                          (end (max (hash-ref hunk 'new-end-line)
-                                                    (+ (hash-ref hunk 'new-start-line) 1))))
-                                      (call! "stdlib/find"
-                                             (lambda (range) (and (<= start (cdr range)) (> end (car range))))
-                                             lines)))
+                                    (let ((start (hashmap-ref hunk 'new-start-line))
+                                          (end (max (hashmap-ref hunk 'new-end-line)
+                                                    (+ (hashmap-ref hunk 'new-start-line) 1))))
+                                      (any (lambda (range) (and (<= start (cdr range)) (> end (car range))))
+                                           lines)))
                                   hunks)))
             (if (null? touched)
                 (log! 'error "There are no changes under any selection")
                 (edit-text! pane
                   (map (lambda (hunk)
-                         (hash 'start-char (helix/line-start-or-end pane (hash-ref hunk 'new-start-line))
-                               'end-char (helix/line-start-or-end pane (hash-ref hunk 'new-end-line))
+                         (hash 'start-char (helix/line-start-or-end pane (hashmap-ref hunk 'new-start-line))
+                               'end-char (helix/line-start-or-end pane (hashmap-ref hunk 'new-end-line))
                                'text (apply string-append
                                             (map (lambda (line) (string-append line "\n"))
-                                                 (hash-ref hunk 'old-lines)))))
+                                                 (hashmap-ref hunk 'old-lines)))))
                        touched))))))))
 
 ;; Settings and information
@@ -1470,7 +1454,7 @@
              (log! 'info (if (equal? (get-buffer-option pane "indent-style") "hard")
                              "tabs"
                              (helix/count-noun (get-buffer-option pane "indent-width") "space"))))
-            ((or (equal? arg "0") (starts-with? "tabs" (string-downcase arg)))
+            ((or (equal? arg "0") (string-prefix? (string-downcase arg) "tabs"))
              (set-buffer-option! pane "indent-style" "hard"))
             ((and spaces (<= spaces 16))
              (set-buffer-option! pane "indent-style" "soft")
@@ -1483,8 +1467,8 @@
     (let ((arg (helix/single-arg arg)))
       (cond ((not arg)
              (log! 'info (if (equal? (get-buffer-option pane "line-ending") "crlf") "crlf" "line feed")))
-            ((starts-with? (string-downcase arg) "crlf") (set-buffer-option! pane "line-ending" "crlf"))
-            ((starts-with? (string-downcase arg) "lf") (set-buffer-option! pane "line-ending" "lf"))
+            ((string-prefix? "crlf" (string-downcase arg)) (set-buffer-option! pane "line-ending" "crlf"))
+            ((string-prefix? "lf" (string-downcase arg)) (set-buffer-option! pane "line-ending" "lf"))
             (else (log! 'error "invalid line ending"))))))
 
 (helix/define-typed! '("set-language" "lang")
@@ -1513,7 +1497,7 @@
                  (values (map (lambda (text) (helix/option-value text current)) (cdr words)))
                  (set-to! (lambda (next)
                             (set-option! key next)
-                            (log! 'info (string-append "'" key "' is now set to " (to-string next))))))
+                            (log! 'info (string-append "'" key "' is now set to") next))))
             (cond ((pair? values)
                    (let ((after (member current values)))
                      (set-to! (if (and after (pair? (cdr after))) (cadr after) (car values)))))
@@ -1573,9 +1557,10 @@
               "")
           " Hex"
           (string-join (map (lambda (ch)
-                              (apply string-append
-                                     (map (lambda (b) (string-append " " (helix/hex b 2)))
-                                          (bytes->list (string->bytes (string ch))))))
+                              (let ((bytes (string->utf8 (string ch))))
+                                (apply string-append
+                                       (map (lambda (i) (string-append " " (helix/hex (bytevector-u8-ref bytes i) 2)))
+                                            (iota (bytevector-length bytes))))))
                             chars)
                        " +"))))))
 
@@ -1586,10 +1571,10 @@
            (sel (call! "stdlib/primary-selection" (buffer-selections pane)))
            (start (selection-start-char sel))
            (end (selection-end-char sel))
-           (messages (map (lambda (d) (hash-ref d 'message))
+           (messages (map (lambda (d) (hashmap-ref d 'message))
                           (filter (lambda (d)
-                                    (and (< (hash-ref d 'start-char) end)
-                                         (> (max (hash-ref d 'end-char) (+ (hash-ref d 'start-char) 1)) start)))
+                                    (and (< (hashmap-ref d 'start-char) end)
+                                         (> (max (hashmap-ref d 'end-char) (+ (hashmap-ref d 'start-char) 1)) start)))
                                   (diagnostics-for-buffer pane)))))
       (cond ((not (register-name? register)) (log! 'error (string-append "no register named " register)))
             ((null? messages) (log! 'error "No diagnostics under primary selection"))
