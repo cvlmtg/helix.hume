@@ -1364,55 +1364,6 @@
                         (hash 'start-char (selection-head sel) 'end-char (selection-head sel) 'text text))
                       (buffer-selections pane)))))))))
 
-;;; The indent and comment markers a reflowed paragraph repeats on each line.
-(define (helix/line-prefix line)
-  (substring line 0 (helix/skip-while line 0
-                                      (lambda (ch) (or (helix/blank? ch) (memv ch '(#\# #\/ #\; #\>)))))))
-
-;;; Fills `words` into lines of at most `width` characters, each starting with
-;;; `prefix`; a word longer than the width gets a line of its own.
-(define (helix/fill-words words prefix width)
-  (let loop ((words words) (line #f) (lines '()))
-    (cond ((null? words) (reverse (if line (cons line lines) lines)))
-          ((not line) (loop (cdr words) (string-append prefix (car words)) lines))
-          ((<= (+ (string-length line) 1 (string-length (car words))) width)
-           (loop (cdr words) (string-append line " " (car words)) lines))
-          (else (loop words #f (cons line lines))))))
-
-;;; Re-wraps `text` to `width`, keeping its first line's prefix on every line
-;;; and a blank line between paragraphs.
-(define (helix/reflow text width)
-  (let* ((ends-with-break (string-suffix? "\n" text))
-         (lines (string-split (helix/drop-final-newline text) "\n"))
-         (prefix (if (pair? lines) (helix/line-prefix (car lines)) ""))
-         (strip (lambda (line)
-                  (if (string-prefix? prefix line)
-                      (substring line (string-length prefix) (string-length line))
-                      (string-trim-both line))))
-         (paragraphs (let loop ((lines lines) (current '()) (done '()))
-                       (let ((flush (if (null? current) done (cons (reverse current) done))))
-                         (cond ((null? lines) (reverse flush))
-                               ((= (string-length (string-trim-both (strip (car lines)))) 0)
-                                (loop (cdr lines) '() (cons '() flush)))
-                               (else (loop (cdr lines) (cons (strip (car lines)) current) done))))))
-         (filled (append-map (lambda (paragraph)
-                               (if (null? paragraph)
-                                   (list (string-trim-right prefix))
-                                   (helix/fill-words (call! "stdlib/whitespace-words" (string-join paragraph " "))
-                                                     prefix width)))
-                             paragraphs)))
-    (string-append (string-join filled "\n") (if ends-with-break "\n" ""))))
-
-(helix/define-typed! '("reflow")
-  "Re-wrap each selection to the width given, or to 80 characters."
-  (lambda (pane arg)
-    (let ((width (or (helix/positive-number (helix/single-arg arg)) 80)))
-      (helix/replace-selections! pane
-        (map (lambda (text)
-               (let ((reflowed (helix/reflow text width)))
-                 (if (> (string-length reflowed) 0) reflowed text)))
-             (helix/selection-texts pane))))))
-
 (helix/define-typed! '("reset-diff-change" "diffget" "diffg")
   "Put back git's committed lines for each change a selection touches."
   (lambda (pane)

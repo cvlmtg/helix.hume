@@ -30,7 +30,7 @@ Requires HUME 0.24.0 or later and `core:stdlib`.
   Helix doesn't bind does nothing instead of extending the key's motion.
 - Helix's typed commands HUME doesn't already have: `:open`, `:buffer-close` and its other and
   all forms, `:hsplit`/`:vs` and the `-new` splits, `:g`, the yank-join and clipboard commands,
-  `:insert-output`/`:append-output`, `:sh`, `:read`, `:reflow`, `:diffget`, `:indent-style`,
+  `:insert-output`/`:append-output`, `:sh`, `:read`, `:diffget`, `:indent-style`,
   `:line-ending`, `:lang`, `:toggle`, `:change-current-directory`, `:show-directory`, `:char`,
   `:yank-diagnostic`, and `:format` with `core:lsp`.
 - `Space p`/`Space P` paste the clipboard without `core:classic-paste`.

@@ -47,12 +47,6 @@ expect default.scm $'foo bar\n' "e:append-output echo hi<ret>" $'foohi bar\n'
 # :read / :r inserts a file at the cursor.
 expect default.scm $'ab\n' ":r %<ret>" $'ab\nab\n'
 
-# :reflow wraps to a width, keeping the first line's indent and comment
-# marker on every line and blank lines between paragraphs.
-expect default.scm $'aaa bbb ccc ddd\n' "%:reflow 8<ret>" $'aaa bbb\nccc ddd\n'
-expect default.scm $'  # aaa bbb ccc\n' "%:reflow 12<ret>" $'  # aaa bbb\n  # ccc\n'
-expect default.scm $'a b\n\nc d\n' "%:reflow 1<ret>" $'a\nb\n\nc\nd\n'
-
 # :diffget / :reset-diff-change put the committed lines back.
 expect_git default.scm $'a\nb\nc\n' $'a\nX\nc\n' "j:diffget<ret>" $'a\nb\nc\n'
 expect_git default.scm $'a\nb\nc\n' $'a\nc\n' "j:reset-diff-change<ret>" $'a\nb\nc\n'

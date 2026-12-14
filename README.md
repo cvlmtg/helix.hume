@@ -163,8 +163,9 @@ them as in Helix. A `set-option!` of your own in `init.scm` still wins.
 ## Typed commands
 
 Helix's `:` commands whose names HUME doesn't already use. HUME's own (`:w`, `:q`, `:e`,
-`:sort`, `:earlier`, `:later`, `:set`, …) keep HUME's meaning: a plugin can't replace them, so
-`:sort`, `:earlier` and `:later` work as HUME's do, not as Helix's.
+`:sort`, `:reflow`, `:earlier`, `:later`, `:set`, …) keep HUME's meaning: a plugin can't
+replace them, so `:sort`, `:reflow`, `:earlier` and `:later` work as HUME's do, not as
+Helix's.
 
 | Command | Effect |
 |---|---|
@@ -182,7 +183,6 @@ Helix's `:` commands whose names HUME doesn't already use. HUME's own (`:w`, `:q
 | `:insert-output`, `:append-output` | Insert a shell command's output before / after each selection, as `!` and `Alt-!` |
 | `:run-shell-command`, `:sh` | Run a shell command and show its output in a popup |
 | `:read`, `:r` | Insert the file named at each cursor |
-| `:reflow` | Re-wrap each selection to the width given, or 80, keeping the first line's indent and comment marker (`#`, `//`, `;`, `>`) on every line |
 | `:reset-diff-change`, `:diffget`, `:diffg` | Put back git's committed lines for each change a selection touches |
 | `:indent-style` | Indent with tabs (`t`) or 1–16 spaces; without an argument, show the style |
 | `:line-ending` | Write the buffer with `crlf` or `lf` line endings; without an argument, show them |
