@@ -17,7 +17,14 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="$REPO_ROOT/tests/config"
 
 PLUGIN_NAME="cvlmtg/helix.hume"
-MIN_HUME_VERSION="0.24.0" # keep in step with README's Requirements section and plugin.scm's load-time check
+
+# The minimum HUME version, read from plugin.scm's `<prefix>min-hume-version`
+# define, the one place it is set. lint.sh and CI read it from here.
+MIN_HUME_VERSION="$(sed -nE "s/^\(define [^ ]*min-hume-version '\(([0-9]+) ([0-9]+) ([0-9]+)\)\)$/\1.\2.\3/p" "$REPO_ROOT/plugin.scm")"
+if [[ ! "$MIN_HUME_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "tests: plugin.scm needs exactly one (define <prefix>min-hume-version '(X Y Z))" >&2
+    exit 1
+fi
 
 # ── Resolving which `hume` to drive ─────────────────────────────────────────
 #

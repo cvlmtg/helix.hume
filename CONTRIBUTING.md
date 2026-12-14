@@ -42,9 +42,9 @@ re-runs `init.scm`, so the edited body is evaluated again with no restart.
   commands and API can't express goes in the README's Known limitations.
 - Comments explain *why*, never *what*. `;;;` documents the definition below it; `;;` marks a
   section banner or an inline aside.
-- If a change relies on a newer HUME API, bump `tests/lib.sh`'s `MIN_HUME_VERSION`,
-  `plugin.scm`'s `hume-version>=?` check and its error message, and README's
-  **Requirements** together; `lint.sh` checks they all match.
+- If a change relies on a newer HUME API, bump `plugin.scm`'s `helix/min-hume-version` and
+  README's **Requirements** together. `lint.sh` checks they match, and the load-time error
+  and `tests/lib.sh` read the version from that define.
 - A user-visible change adds a line under `## Unreleased` at the top of
   [CHANGELOG.md](CHANGELOG.md), creating that heading if it isn't there.
 

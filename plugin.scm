@@ -2,8 +2,14 @@
 
 (define helix/plugin "cvlmtg/helix.hume")
 
-(unless (hume-version>=? 0 24 0)
-  (error (string-append helix/plugin ": requires HUME 0.24.0 or later")))
+;;; The one place the minimum HUME version is set: tests/lib.sh reads it from
+;;; here, and lint.sh checks README's Requirements against it.
+(define helix/min-hume-version '(0 24 0))
+
+(unless (apply hume-version>=? helix/min-hume-version)
+  (error (string-append helix/plugin ": requires HUME "
+                        (string-join (map number->string helix/min-hume-version) ".")
+                        " or later")))
 
 (unless (member "core:stdlib" (declared-plugins))
   (error (string-append helix/plugin ": requires core:stdlib — (load-plugin! \"core:stdlib\") before (load-plugin! \"" helix/plugin "\")")))
