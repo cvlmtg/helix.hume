@@ -109,7 +109,7 @@ To stay on a release instead of the latest commit, pin its tag with `#:ref`:
 | Normal | `R` | `helix/replace-with-yanked` | Replace each selection with the last yank or delete |
 | Normal | `Alt-(` / `Alt-)` | `helix/rotate-selection-contents-backward` / `-forward` | Move each selection's text to the previous / next selection |
 | Normal | `!` / `Alt-!` | `helix/shell-insert-output` / `helix/shell-append-output` | Insert a shell command's output before / after each selection |
-| Normal | `Alt-d` | `delete-selection` | Delete without yanking |
+| Normal | `Alt-d` | `delete-char-forward` | Delete without yanking |
 | Normal | `Alt-c` | `helix/change-noyank` | Change without yanking |
 | Normal | `Alt-u` / `Alt-U` | `helix/earlier` / `helix/later` | Step back / forward through the undo history in the order it was made, across branches |
 | Normal | `Ctrl-x` | `decrement` | Decrement the number under each selection |

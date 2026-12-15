@@ -961,7 +961,7 @@
     ("alt-!" "helix/shell-append-output")
     ("K" "helix/keep-selections")
     ("alt-K" "helix/remove-selections")
-    ("alt-d" "delete-selection")
+    ("alt-d" "delete-char-forward")
     ("alt-c" "helix/change-noyank")
     ("ctrl-x" "decrement")
     ("ctrl-b" "page-up")
