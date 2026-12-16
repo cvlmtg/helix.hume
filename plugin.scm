@@ -1535,4 +1535,4 @@
 (when (command-exists? "lsp/format-document")
   (helix/define-typed! '("format" "fmt")
     "Format the file with its language server."
-    (lambda (pane) (call! "lsp/format-document" pane))))
+    (lambda (pane) (call! "lsp/format-document" pane #f))))

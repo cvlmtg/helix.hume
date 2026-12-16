@@ -28,3 +28,7 @@ for binding in "${bindings[@]}"; do
     expect stand-ins.scm $'foo\n' "$keys" "${command}foo"$'\n'
     expect default.scm $'foo\n' "$keys" $'foo\n'
 done
+
+# :format formats the whole file through core:lsp, and is undefined without it.
+expect stand-ins.scm $'foo\n' ":format<ret>" "lsp/format-documentfoo"$'\n'
+expect default.scm $'foo\n' ":format<ret>" $'foo\n'
