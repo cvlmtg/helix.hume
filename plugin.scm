@@ -695,8 +695,9 @@
 ;; ── Filtering selections ──────────────────────────────────────────────────────
 
 ;;; Sifts the selections by the prompted regex under `flags`: `k/` keeps those
-;;; the regex matches inside, `k!/` those it doesn't. `sift-within` reports a
-;;; filter that would leave no selection and changes nothing.
+;;; the regex matches inside, `k!/` those it doesn't, and `!/` splits them at
+;;; its matches. `sift-within` reports a result that would leave no selection
+;;; and changes nothing.
 (define (helix/filter-selections! pane label flags)
   (prompt! pane label
     (lambda (pattern)
@@ -710,6 +711,10 @@
 (define-command! "helix/remove-selections"
   "Remove the selections a regex matches inside."
   (lambda (pane) (helix/filter-selections! pane "remove:" "k!/")))
+
+(define-command! "helix/split-selection"
+  "Split each selection at the matches of a regex."
+  (lambda (pane) (helix/filter-selections! pane "split:" "!/")))
 
 ;; ── Shell output ──────────────────────────────────────────────────────────────
 
@@ -935,6 +940,7 @@
     ("alt-!" "helix/shell-append-output")
     ("K" "helix/keep-selections")
     ("alt-K" "helix/remove-selections")
+    ("S" "helix/split-selection")
     ("alt-d" "delete-char-forward")
     ("alt-c" "helix/change-noyank")
     ("ctrl-x" "decrement")
@@ -1022,7 +1028,7 @@
 ;;; HUME's and the eager core plugins' keys that Helix doesn't have. A Ctrl
 ;;; key whose bare key is a root key is left to the Ctrl bindings below.
 (define helix/non-helix-keys
-  '("shift-tab" "#" "{" "}" "-" "=" "S" "M"
+  '("shift-tab" "#" "{" "}" "-" "=" "M"
     "g u" "g U" "g v" "g V" "g x" "g X" "g F" "g T" "g A" "g C"
     "m w" "m /" "m u" "m U" "m i i" "m i u" "m a u" "m i v" "m a v" "m i l" "m a l"
     "z j" "z k" "z f" "z m" "ctrl-V"))

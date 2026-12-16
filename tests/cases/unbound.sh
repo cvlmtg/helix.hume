@@ -9,10 +9,9 @@ source ./lib.sh
 text=$'ab cd\nef gh\nij kl\n'
 at_cursor=$'ab cd\neXf gh\nij kl\n'
 
-# # (matching bracket), { (previous paragraph), S (split on newlines).
+# # (matching bracket), { (previous paragraph).
 expect default.scm $'(ab)\n' "#iX<esc>" $'X(ab)\n'
 expect default.scm $'a\n\nb\n' "jj{iX<esc>" $'a\n\nXb\n'
-expect default.scm $'a\nb\n' "%SiX<esc>" $'Xa\nb\n'
 
 # Ctrl-p v (vertical split): the probe pastes the pane count.
 expect probes.scm "$text" "<c-p>v<c-t>" "1$text"

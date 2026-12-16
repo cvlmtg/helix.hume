@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# K keeps the selections a regex matches inside, Alt-K removes them; neither
-# leaves no selection.
+# K keeps the selections a regex matches inside, Alt-K removes them, and S
+# splits selections at a regex's matches; none leaves no selection.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source ./lib.sh
@@ -20,3 +20,9 @@ expect default.scm $'foo boo\n' "%s\\w+<ret><a-K>o<ret>d" $' \n'
 # Single-character selections are kept or removed by their own character.
 expect default.scm $'ab cd\n' "%s[a-z]<ret>Ka<ret>d" $'b cd\n'
 expect default.scm $'ab cd\n' "%s[a-z]<ret><a-K>a<ret>d" $'a \n'
+
+# S selects the text between matches, leaving out empty pieces; a selection
+# without a match stays whole, and one its matches cover is dropped.
+expect default.scm $'a, b,, c\n' "xS,\\s*<ret>d" $', ,, \n'
+expect default.scm $'a,b cd\n' "%s\\S+<ret>S,<ret>d" $', \n'
+expect default.scm $'aa b\n' "%s\\w+<ret>Sa+<ret>d" $'aa \n'

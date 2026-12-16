@@ -5,7 +5,7 @@
 [Helix](https://helix-editor.com) keybindings for [HUME](https://github.com/cvlmtg/hume).
 It binds every Helix key it can build from HUME's commands: `v` for Extend mode, `w`/`e`/`b`
 selecting from the cursor, `x` growing a line at a time, `f`/`t` selecting up to a character,
-`K` and `~`, `!` and `R`, Helix's goto, match (surround included), view, window (`Ctrl-w`),
+`K`, `S` and `~`, `!` and `R`, Helix's goto, match (surround included), view, window (`Ctrl-w`),
 Space and `]`/`[` keys, and its Insert-mode editing keys. HUME's keys that Helix doesn't have,
 and the Helix keys it can't build, do nothing.
 
@@ -100,6 +100,7 @@ To stay on a release instead of the latest commit, pin its tag with `#:ref`:
 | Normal | `Alt-;` | `flip-selections` | Swap each selection's ends |
 | Normal | `Alt-,` | `remove-primary-selection` | Drop the primary selection |
 | Normal | `K` / `Alt-K` | `helix/keep-selections` / `helix/remove-selections` | Keep / remove the selections a regex matches inside |
+| Normal | `S` | `helix/split-selection` | Split selections at a regex's matches |
 | Normal | `Alt-C` | `copy-selection-on-prev-line` | Copy the selection onto the line above |
 | Normal | `Alt-s` | `split-selection-on-newlines` | Split selections into lines |
 | Normal | `Alt-J` | `join-lines-select-spaces` | Join lines, selecting the inserted spaces |
@@ -226,7 +227,6 @@ same command on another key, the table names it. To get a key back, bind it in y
 | `#` | `goto-matching-pair` | `m m` |
 | `{` / `}` | `goto-prev-paragraph` / `goto-next-paragraph` | `[ p` / `] p` |
 | `-` / `=` | `repeat-find-backward` / `repeat-find-forward` | `Alt-.` |
-| `S` | `split-selection-on-newlines` | `Alt-s` |
 | `G` + key | `make-text-lowercase`, `make-text-uppercase`, `make-text-capitalized`, `toggle-comment`, `increment-sequence`, `decrement-sequence` | `` ` ``, ``Alt-` ``, `Space c` |
 | `g u` / `g U`, `g v` / `g V`, `g x` / `g X` | `goto-next-test` / `goto-prev-test`, the same for values and tags | `] T` / `[ T` |
 | `g F`, `g T`, `g A`, `g C` | `goto-prev-function`, `-class`, `-argument`, `-comment` | `[ f`, `[ t`, `[ a`, `[ c` |
@@ -269,8 +269,6 @@ stay, and so do `K`, `g n`, `g p` and `G` unless your `init.scm` binds them as
 - **`Ctrl-c` stops a running `|`**, as in HUME, instead of toggling comments, which are on
   `Space c`.
 - **Helix keys a plugin can't build** stay unbound:
-  - `S` (split on a regex): HUME can only narrow selections to the matches, and a plugin
-    can't set a selection's ends.
   - `Alt-x`, `Alt-:`, `Alt--` and `Alt-_`: a plugin can't set a selection's ends.
   - `Alt-o`/`Alt-i`/`Alt-p`/`Alt-n` and the other syntax-tree selections: HUME gives plugins
     no syntax tree.

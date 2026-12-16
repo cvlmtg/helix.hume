@@ -13,7 +13,7 @@ Requires HUME 0.25.0 or later and `core:stdlib`.
   plugins are loaded first.
 - Sets `word-selects-whitespace` to `after`, as Helix's words take the whitespace after them.
 - Takes over HUME's `core:helix-surround`: `m s`, `m d` and `m r` surround as in Helix.
-- Selection keys: `X`, `K`/`Alt-K`, `~`, `Alt-(`/`Alt-)`, `Alt-c`, and `!`/`Alt-!` inserting a
+- Selection keys: `X`, `K`/`Alt-K`, `S`, `~`, `Alt-(`/`Alt-)`, `Alt-c`, and `!`/`Alt-!` inserting a
   shell command's output.
 - History keys: `Alt-u`/`Alt-U` stepping through every undo branch, `g .` and `g m`.
 - Goto and window keys: `g t`/`g c`/`g b`, `g j`/`g k`, `g f`, and `Ctrl-w` / `Space w` with
