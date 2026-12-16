@@ -56,7 +56,7 @@ expect_git default.scm $'a\nb\nc\nd\n' $'a\nX\nc\nY\n' "j:diffg<ret>" $'a\nb\nc\
 # values given.
 expect default.scm $'a\n' ":indent-style 2<ret>i<tab>X<esc>" $'  Xa\n'
 expect default.scm $'a\n' ":indent-style 2<ret>:indent-style t<ret>i<tab>X<esc>" $'\tXa\n'
-expect default.scm $'a\n' ":toggle indent-style hard soft<ret>i<tab>X<esc>" $'    Xa\n'
+expect default.scm $'a\n' ":set global indent-style=hard<ret>:toggle indent-style hard soft<ret>i<tab>X<esc>" $'    Xa\n'
 expect default.scm $'\n' "i(<esc>" $'()\n'
 expect default.scm $'\n' ":toggle insert-auto-pairs<ret>i(<esc>" $'(\n'
 
