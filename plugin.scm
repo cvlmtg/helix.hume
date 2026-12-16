@@ -4,7 +4,7 @@
 
 ;;; The one place the minimum HUME version is set: tests/lib.sh reads it from
 ;;; here, and lint.sh checks README's Requirements against it.
-(define helix/min-hume-version '(0 24 0))
+(define helix/min-hume-version '(0 25 0))
 
 (unless (apply hume-version>=? helix/min-hume-version)
   (error (string-append helix/plugin ": requires HUME "
@@ -694,48 +694,22 @@
 
 ;; ── Filtering selections ──────────────────────────────────────────────────────
 
-;;; Removes the selections starting at one of `starts`. A script can only
-;;; remove the primary selection, so the primary is cycled onto each in turn.
-(define (helix/drop-selections! pane starts)
-  (let ((starts (list->set (make-default-comparator) starts)))
-    (let loop ()
-      (let* ((sels (buffer-selections pane))
-             (target (list-index
-                       (lambda (sel) (set-contains? starts (selection-start-char sel)))
-                       sels)))
-        (when target
-          (let cycle ((steps (modulo (- target (list-index selection-primary? sels)) (length sels))))
-            (when (> steps 0)
-              (call! "cycle-primary-forward" pane)
-              (cycle (- steps 1))))
-          (call! "remove-primary-selection" pane)
-          (loop))))))
-
-;;; Keeps the selections the prompted regex matches inside, or with
-;;; `keep-matching` #f removes them. A filter that would leave no selection
-;;; changes nothing.
-(define (helix/filter-selections! pane label keep-matching)
+;;; Sifts the selections by the prompted regex under `flags`: `k/` keeps those
+;;; the regex matches inside, `k!/` those it doesn't. `sift-within` reports a
+;;; filter that would leave no selection and changes nothing.
+(define (helix/filter-selections! pane label flags)
   (prompt! pane label
     (lambda (pattern)
       (when (and pattern (> (string-length pattern) 0))
-        (let ((re (guard (e (#t (log! 'error (error-text e)) #f)) (regex pattern))))
-          (when re
-            (let* ((sels (buffer-selections pane))
-                   (drop (filter (lambda (sel)
-                                   (let ((matched (pair? (string-matches (helix/selection-text pane sel) re))))
-                                     (if keep-matching (not matched) matched)))
-                                 sels)))
-              (if (= (length drop) (length sels))
-                  (log! 'error "no selections remaining")
-                  (helix/drop-selections! pane (map selection-start-char drop))))))))))
+        (call! "sift-within" pane (string-append flags pattern))))))
 
 (define-command! "helix/keep-selections"
   "Keep only the selections a regex matches inside."
-  (lambda (pane) (helix/filter-selections! pane "keep:" #t)))
+  (lambda (pane) (helix/filter-selections! pane "keep:" "k/")))
 
 (define-command! "helix/remove-selections"
   "Remove the selections a regex matches inside."
-  (lambda (pane) (helix/filter-selections! pane "remove:" #f)))
+  (lambda (pane) (helix/filter-selections! pane "remove:" "k!/")))
 
 ;; ── Shell output ──────────────────────────────────────────────────────────────
 
