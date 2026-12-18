@@ -961,7 +961,7 @@
     ("tab" "jump-forward")
     ("G" "helix/goto-line-count")
     ("g g" "helix/goto-line")
-    ("g a" "goto-alternate-buffer")
+    ("g a" "buffer-goto-alternate")
     ("g t" "helix/goto-window-top")
     ("g c" "helix/goto-window-center")
     ("g b" "helix/goto-window-bottom")
@@ -1242,11 +1242,11 @@
 
 (helix/define-typed! '("buffer-next")
   "Switch to the next buffer."
-  (lambda (pane) (call! "goto-next-buffer" pane)))
+  (lambda (pane) (call! "buffer-goto-next" pane)))
 
 (helix/define-typed! '("buffer-previous")
   "Switch to the previous buffer."
-  (lambda (pane) (call! "goto-prev-buffer" pane)))
+  (lambda (pane) (call! "buffer-goto-prev" pane)))
 
 ;;; Splits with `split`, or opens each word given in a split of its own with
 ;;; `place`.

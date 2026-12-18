@@ -29,8 +29,8 @@ If you don't have an `init.scm` yet, create it with this content:
 (load-plugin! "core:pickers")
 (load-plugin! "core:plum")
 (load-plugin! "cvlmtg/helix.hume")
-(bind-key! 'normal "g n" "goto-next-buffer")
-(bind-key! 'normal "g p" "goto-prev-buffer")
+(bind-key! 'normal "g n" "buffer-goto-next")
+(bind-key! 'normal "g p" "buffer-goto-prev")
 (bind-key! 'normal "K" "helix/keep-selections")
 (bind-key! 'normal "G" "helix/goto-line-count")
 ```
@@ -51,8 +51,8 @@ If you already have an `init.scm`, add these lines to it:
 
 ```scheme
 (load-plugin! "cvlmtg/helix.hume")
-(bind-key! 'normal "g n" "goto-next-buffer")
-(bind-key! 'normal "g p" "goto-prev-buffer")
+(bind-key! 'normal "g n" "buffer-goto-next")
+(bind-key! 'normal "g p" "buffer-goto-prev")
 (bind-key! 'normal "K" "helix/keep-selections")
 (bind-key! 'normal "G" "helix/goto-line-count")
 ```
@@ -121,7 +121,7 @@ To stay on a release instead of the latest commit, pin its tag with `#:ref`:
 | Normal | `g t` / `g c` / `g b` | `helix/goto-window-top` / `-center` / `-bottom` | Top, middle or bottom line of the view |
 | Normal | `g j` / `g k` | `helix/move-line-down` / `helix/move-line-up` | Move by lines of the file, not wrapped rows |
 | Normal | `g f` | `helix/goto-file` | Open the path under the cursor, or each selected path |
-| Normal | `g a` | `goto-alternate-buffer` | Alternate buffer |
+| Normal | `g a` | `buffer-goto-alternate` | Alternate buffer |
 | Normal | `g m` | `helix/goto-last-modified-file` | The buffer changed last, other than this one |
 | Normal | `g .` | `helix/goto-last-modification` | Where this buffer was changed last |
 | Normal | `g r` | `lsp/references` | References, with `core:lsp` |
@@ -222,7 +222,7 @@ same command on another key, the table names it. To get a key back, bind it in y
 
 | Key | HUME's command | Helix's key for it |
 |---|---|---|
-| `Ctrl-p` + key | `pane-focus-*`, `pane-split`, `pane-vsplit`, `pane-close`, `pane-rotate-*`, `goto-next-tab`, `goto-prev-tab` | `Ctrl-w` + key for the panes |
+| `Ctrl-p` + key | `pane-focus-*`, `pane-split`, `pane-vsplit`, `pane-close`, `pane-rotate-*`, `tab-goto-next`, `tab-goto-prev` | `Ctrl-w` + key for the panes |
 | `Tab` / `Shift-Tab` (kitty) | `pane-focus-next` / `pane-focus-prev` | `Ctrl-w w`; `Tab` jumps forward |
 | `#` | `goto-matching-pair` | `m m` |
 | `{` / `}` | `goto-prev-paragraph` / `goto-next-paragraph` | `[ p` / `] p` |
