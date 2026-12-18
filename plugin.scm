@@ -475,28 +475,40 @@
         path
         (path-join (if file (path-parent file) (cwd)) path))))
 
-(define (helix/open-file! path)
-  (if (dir? path)
-      (log! 'error (string-append path " is a directory"))
-      (switch-to-buffer! (focused-pane) (open-buffer! path))))
+;;; Where a file opens: the focused pane, or a new split on the file.
+(define (helix/in-pane target)
+  (switch-to-buffer! (focused-pane) target))
 
-(define (helix/goto-file! pane open)
+(define (helix/in-split target)
+  (call! "stdlib/with-split" target))
+
+(define (helix/in-vsplit target)
+  (call! "stdlib/with-vsplit" target))
+
+;;; Shows the file at `path` with `place`, and answers the pane showing it, or
+;;; #f when it shows nothing.
+(define (helix/open-file! path place)
+  (if (dir? path)
+      (begin (log! 'error (string-append path " is a directory")) #f)
+      (place (open-buffer! path))))
+
+(define (helix/goto-file! pane place)
   (let ((paths (map (lambda (path) (helix/resolve-path pane path)) (helix/selected-paths pane))))
     (if (null? paths)
         (log! 'error "no file path under the cursor")
-        (for-each open paths))))
+        (for-each (lambda (path) (helix/open-file! path place)) paths))))
 
 (define-command! "helix/goto-file"
   "Open the file path under the cursor, or each selected path."
-  (lambda (pane) (helix/goto-file! pane helix/open-file!)))
+  (lambda (pane) (helix/goto-file! pane helix/in-pane)))
 
 (define-command! "helix/goto-file-hsplit"
   "Open the file path under the cursor, or each selected path, in a stacked split."
-  (lambda (pane) (helix/goto-file! pane (call! "stdlib/with-split" helix/open-file!))))
+  (lambda (pane) (helix/goto-file! pane helix/in-split)))
 
 (define-command! "helix/goto-file-vsplit"
   "Open the file path under the cursor, or each selected path, in a side-by-side split."
-  (lambda (pane) (helix/goto-file! pane (call! "stdlib/with-vsplit" helix/open-file!))))
+  (lambda (pane) (helix/goto-file! pane helix/in-vsplit)))
 
 ;;; Pane commands act on the focused pane only, so this cycles focus and closes
 ;;; each other pane it reaches. Two steps that both land back on the starting
@@ -594,9 +606,9 @@
                  (cons buffer (hashmap-ref d 'start-char))))
          (diagnostics-for-buffer buffer))))
 
-(define (helix/goto-diagnostic-item payload)
+(define (helix/goto-diagnostic-item payload place)
   (when payload
-    (goto-location! (focused-pane) (hash 'target (car payload) 'char-offset (cdr payload)))))
+    (place (car payload) #:at (hash 'target (car payload) 'char-offset (cdr payload)))))
 
 (define (helix/diagnostics-picker! pane items)
   (if (null? items)
@@ -1162,14 +1174,13 @@
           ((number-at (- n 1)) (list (rejoin (- n 1)) (number-at (- n 1)) #f))
           (else (list word #f #f)))))
 
-;;; Opens a `:open` word in the focused pane: a path relative to the working
+;;; Opens a `:open` word with `place`: a path relative to the working
 ;;; directory, with an optional position.
-(define (helix/open-word! word)
-  (let ((parts (helix/split-position (helix/expand-home word))))
-    (helix/open-file! (car parts))
-    (when (cadr parts)
-      (let* ((pane (focused-pane))
-             (line (helix/count-line pane (cadr parts)))
+(define (helix/open-word! word place)
+  (let* ((parts (helix/split-position (helix/expand-home word)))
+         (pane (helix/open-file! (car parts) place)))
+    (when (and pane (cadr parts))
+      (let* ((line (helix/count-line pane (cadr parts)))
              (col (min (- (or (caddr parts) 1) 1) (helix/line-length pane line))))
         (helix/goto-offset! pane (+ (line->char-offset pane line) col))))))
 
@@ -1179,7 +1190,7 @@
     (let ((words (helix/words arg)))
       (if (null? words)
           (log! 'error "open: name a file to open")
-          (for-each helix/open-word! words)))))
+          (for-each (lambda (word) (helix/open-word! word helix/in-pane)) words)))))
 
 ;;; Closes `buffers`. Without `force` a modified buffer stays open, and an
 ;;; error counts those left.
@@ -1237,13 +1248,14 @@
   "Switch to the previous buffer."
   (lambda (pane) (call! "goto-prev-buffer" pane)))
 
-;;; Splits with `split`, or opens each word given in a split `with-split` makes.
-(define (helix/split-open split with-split)
+;;; Splits with `split`, or opens each word given in a split of its own with
+;;; `place`.
+(define (helix/split-open split place)
   (lambda (pane arg)
     (let ((words (helix/words arg)))
       (if (null? words)
           (call! split pane)
-          (for-each (call! with-split helix/open-word!) words)))))
+          (for-each (lambda (word) (helix/open-word! word place)) words)))))
 
 ;;; Splits with `split` and shows a new scratch buffer there; a pane too small
 ;;; to split is left as it is.
@@ -1253,11 +1265,11 @@
 
 (helix/define-typed! '("hsplit" "hs")
   "Split the pane stacked, opening each file named in a split of its own."
-  (helix/split-open "pane-split" "stdlib/with-split"))
+  (helix/split-open "pane-split" helix/in-split))
 
 (helix/define-typed! '("vs")
   "Split the pane side by side, opening each file named in a split of its own."
-  (helix/split-open "pane-vsplit" "stdlib/with-vsplit"))
+  (helix/split-open "pane-vsplit" helix/in-vsplit))
 
 (helix/define-typed! '("hsplit-new" "hnew")
   "Split the pane stacked onto a new scratch buffer."
