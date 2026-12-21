@@ -11,7 +11,7 @@
 (define-command! "test/show-view" "Show a read-only view, with new text each time."
   (lambda (pane)
     (set! test/view-count (+ test/view-count 1))
-    (show-read-only-buffer! pane "probe" (number->string test/view-count))))
+    (switch-to-buffer! pane (read-only-buffer! "probe" (number->string test/view-count)))))
 (bind-key! 'normal "ctrl-y" "test/show-view")
 (define-typed-command! "test-insert" "Paste the argument."
   (lambda (pane arg) (paste-text! pane arg)))

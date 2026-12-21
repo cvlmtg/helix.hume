@@ -9,7 +9,8 @@
     "lsp/code-actions" "lsp/references" "lsp/format-source"
     "lsp/goto-next-diagnostic" "lsp/goto-prev-diagnostic"
     "grep/picker"))
-;; Takes what core:lsp's takes: the pane, then `done`, then optional ranges.
-(define-command! "lsp/format-document" "stand-in"
+;; A script function taking what core:lsp's takes: the buffer, then `done`,
+;; then optional ranges. The plugin calls it with a command's pane.
+(define-function! "lsp/format-document" "stand-in"
   (lambda (pane done . ranges) (paste-text! pane "lsp/format-document")))
 (load-plugin! "@PLUGIN@")

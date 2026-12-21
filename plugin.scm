@@ -53,7 +53,7 @@
 
 ;;; The offset of a lone bare cursor, or #f.
 (define (helix/lone-cursor pane)
-  (let ((sels (buffer-selections pane)))
+  (let ((sels (pane-selections pane)))
     (and (null? (cdr sels))
          (= (selection-anchor (car sels)) (selection-head (car sels)))
          (selection-head (car sels)))))
@@ -63,7 +63,7 @@
   (if (string-suffix? "\n" text) (substring text 0 (- (string-length text) 1)) text))
 
 (define (helix/same-buffer? a b)
-  (equal? (buffer-key a) (buffer-key b)))
+  (equal? (pane-buffer a) (pane-buffer b)))
 
 ;; ── Words ─────────────────────────────────────────────────────────────────────
 ;; Helix's w/e/b select from the cursor: on a bare cursor inside a word, w
@@ -75,14 +75,14 @@
 ;; mark, since motions step by cluster.
 
 (define (helix/head pane)
-  (selection-head (car (buffer-selections pane))))
+  (selection-head (car (pane-selections pane))))
 
 ;;; Steps every head one cluster with `move` while `go?` holds for the first
 ;;; head, stopping at a step that leaves it in place (a line or buffer edge).
 (define (helix/walk-head! pane move go?)
   (let loop ((at (helix/head pane)))
     (when (go? at)
-      (call! move pane 1 #t)
+      (call! move pane #:count 1 #:extend #t)
       (let ((next (helix/head pane)))
         (unless (= next at) (loop next))))))
 
@@ -100,7 +100,7 @@
                (cond ((helix/blank? ch) 'blank)
                      ((char-whitespace? ch) #f)
                      (else at)))
-             (and (call! "stdlib/all-single-char?" (buffer-selections pane)) 'several)))))
+             (and (call! "stdlib/all-single-char?" (pane-selections pane)) 'several)))))
 
 ;;; Steps every head until the first one is on `target`.
 (define (helix/head-to! pane target)
@@ -118,13 +118,13 @@
 (define (helix/start-after! pane from)
   (call! "flip-selections" pane)
   (helix/walk-head! pane "move-left" (lambda (at) (> at from)))
-  (when (<= (helix/head pane) from) (call! "move-right" pane 1 #t))
+  (when (<= (helix/head pane) from) (call! "move-right" pane #:count 1 #:extend #t))
   (call! "flip-selections" pane))
 
 (define (helix/next-end! pane count extend next)
   (let ((from (helix/head pane))
-        (single (null? (cdr (buffer-selections pane)))))
-    (call! next pane count extend)
+        (single (null? (cdr (pane-selections pane)))))
+    (call! next pane #:count count #:extend extend)
     (call! "trim-selection-whitespace" pane)
     (when (and single (not extend)) (helix/start-after! pane from))))
 
@@ -140,8 +140,8 @@
                     (col (- at (line->char-offset pane line)))
                     (blanks (- (helix/skip-while (helix/line-text pane line) (+ col 1) helix/blank?)
                                col 1)))
-               (when (> blanks 0) (call! "move-right" pane blanks #t))))
-            (else (call! next pane count extend))))))
+               (when (> blanks 0) (call! "move-right" pane #:count blanks #:extend #t))))
+            (else (call! next pane #:count count #:extend extend))))))
 
 ;;; On a word's last character Helix's `e` moves on to the next word.
 (define (helix/word-end object next)
@@ -155,7 +155,7 @@
             ((equal? target 'several) (call! object pane))
             ((equal? target 'blank)
              (let ((cursor (helix/head pane)))
-               (call! next pane count extend)
+               (call! next pane #:count count #:extend extend)
                (call! "trim-selection-whitespace" pane)
                (helix/start-at! pane cursor)))
             (else (helix/next-end! pane count extend next))))))
@@ -164,7 +164,7 @@
 ;;; leaves the head on the word's start. Extend mode keeps HUME's direction,
 ;;; since flipping there would change which end grows.
 (define (helix/prev-start! pane count extend prev)
-  (call! prev pane count extend)
+  (call! prev pane #:count count #:extend extend)
   (unless extend (call! "flip-selections" pane)))
 
 ;;; On a word's first character Helix's `b` moves to the previous word.
@@ -173,7 +173,7 @@
     (let ((target (helix/word-target pane count extend)))
       (cond ((number? target)
              (call! object pane)
-             (if (= (selection-anchor (car (buffer-selections pane))) target)
+             (if (= (selection-anchor (car (pane-selections pane))) target)
                  (helix/prev-start! pane count extend prev)
                  (begin
                    (helix/head-to! pane target)
@@ -221,7 +221,7 @@
         (when ch
           (set! helix/last-find-backward backward)
           (unless extend (call! "collapse-selection" pane))
-          (call! native pane count #t ch))))))
+          (call! native pane ch #:count count #:extend #t))))))
 
 (define-command! "helix/find-forward"
   "Select from the cursor through the next occurrence of the next typed character."
@@ -243,7 +243,7 @@
   "Repeat the last find or till motion in its direction, selecting from the cursor."
   (lambda (pane count extend)
     (unless extend (call! "collapse-selection" pane))
-    (call! (if helix/last-find-backward "repeat-find-backward" "repeat-find-forward") pane count #t)))
+    (call! (if helix/last-find-backward "repeat-find-backward" "repeat-find-forward") pane #:count count #:extend #t)))
 
 ;; ── Goto ──────────────────────────────────────────────────────────────────────
 
@@ -252,10 +252,10 @@
 ;;; its own.
 (define (helix/goto-line! pane line extend)
   (if extend
-      (let ((delta (- line (buffer-cursor-line pane))))
-        (cond ((> delta 0) (call! "move-down" pane delta #t))
-              ((< delta 0) (call! "move-up" pane (- delta) #t)))
-        (call! "goto-line-start" pane 0 #t))
+      (let ((delta (- line (pane-cursor-line pane))))
+        (cond ((> delta 0) (call! "move-down" pane #:count delta #:extend #t))
+              ((< delta 0) (call! "move-up" pane #:count (- delta) #:extend #t)))
+        (call! "goto-line-start" pane #:extend #t))
       (helix/goto-offset! pane (line->char-offset pane line))))
 
 ;;; The line a count names, clamped to the last one.
@@ -306,11 +306,11 @@
 
 (define-command! "helix/move-line-down"
   "Move down by buffer lines, not wrapped rows."
-  (lambda (pane count extend) (call! "move-down" pane (max count 1) extend)))
+  (lambda (pane count extend) (call! "move-down" pane #:count (max count 1) #:extend extend)))
 
 (define-command! "helix/move-line-up"
   "Move up by buffer lines, not wrapped rows."
-  (lambda (pane count extend) (call! "move-up" pane (max count 1) extend)))
+  (lambda (pane count extend) (call! "move-up" pane #:count (max count 1) #:extend extend)))
 
 ;;; Extending `select-line` widens each selection to its lines but leaves it
 ;;; forward; Helix keeps the direction, which only a flip of every selection
@@ -320,8 +320,8 @@
   (lambda (pane)
     (unless (selections-linewise? pane)
       (let ((backward (not (find (lambda (sel) (>= (selection-head sel) (selection-anchor sel)))
-                                 (buffer-selections pane)))))
-        (call! "select-line" pane 0 #t)
+                                 (pane-selections pane)))))
+        (call! "select-line" pane #:extend #t)
         (when backward (call! "flip-selections" pane))))))
 
 ;; ── Edits ─────────────────────────────────────────────────────────────────────
@@ -331,10 +331,10 @@
                                   'end-char (selection-end-char sel))))
 
 (define (helix/selection-texts pane)
-  (map (lambda (sel) (helix/selection-text pane sel)) (buffer-selections pane)))
+  (map (lambda (sel) (helix/selection-text pane sel)) (pane-selections pane)))
 
 ;;; Rewrites every selection in one edit. `parts` holds a (before selected
-;;; after) triple of strings per selection, in `buffer-selections` order, and
+;;; after) triple of strings per selection, in `pane-selections` order, and
 ;;; `selected` must not be empty. Each selection's text becomes the three
 ;;; joined, with `selected` selected in the selection's direction. An end
 ;;; lands at the start of the edited range holding it, and a cursor at an
@@ -354,7 +354,7 @@
                           (hash 'start-char start 'end-char last 'text (substring selected 0 (- n 1)))
                           (hash 'start-char last 'end-char (selection-end-char sel)
                                 'text (string-append (substring selected (- n 1) n) (caddr part))))))
-                (buffer-selections pane)
+                (pane-selections pane)
                 parts)))
 
 (define (helix/replace-selections! pane texts)
@@ -364,7 +364,7 @@
 ;;; joined otherwise, as `p` places a register.
 (define (helix/replace-with-register pane name)
   (let ((values (read-register name))
-        (sels (buffer-selections pane)))
+        (sels (pane-selections pane)))
     (when values
       (helix/replace-selections! pane
         (if (= (length values) (length sels))
@@ -386,7 +386,7 @@
   "Copy the primary selection to the system clipboard."
   (lambda (pane)
     (write-register! "c"
-      (list (helix/selection-text pane (call! "stdlib/primary-selection" (buffer-selections pane)))))))
+      (list (helix/selection-text pane (call! "stdlib/primary-selection" (pane-selections pane)))))))
 
 (define-command! "helix/paste-clipboard-after"
   "Paste the system clipboard after each selection."
@@ -534,20 +534,20 @@
          (let ((result (run-capture! "git" (list "-C" (path-parent file) "show"
                                                  (string-append "HEAD:./" (path-file-name file))))))
            (and (equal? (hashmap-ref result 'exit) 0)
-                (hashmap-ref (diff-buffer-lines pane (hashmap-ref result 'stdout)) 'hunks))))))
+                (diff-buffer-lines pane (hashmap-ref result 'stdout)))))))
 
 ;;; Selects a hunk's lines, or puts a cursor where lines were removed.
 (define (helix/select-hunk! pane hunk)
   (let ((lines (- (hashmap-ref hunk 'new-end-line) (hashmap-ref hunk 'new-start-line))))
     (helix/goto-line! pane (helix/clamp-line pane (hashmap-ref hunk 'new-start-line)) #f)
-    (when (> lines 0) (call! "select-line" pane 0 #f))
-    (when (> lines 1) (call! "select-line" pane (- lines 1) #t))))
+    (when (> lines 0) (call! "select-line" pane))
+    (when (> lines 1) (call! "select-line" pane #:count (- lines 1) #:extend #t))))
 
 ;;; `pick` gets the hunks and the cursor's line and returns a hunk or #f.
 (define (helix/goto-change! pane pick)
   (let ((hunks (helix/git-hunks pane)))
     (if hunks
-        (let ((hunk (pick hunks (buffer-cursor-line pane))))
+        (let ((hunk (pick hunks (pane-cursor-line pane))))
           (when hunk (helix/select-hunk! pane hunk)))
         (log! 'info "no git base for this buffer"))))
 
@@ -647,49 +647,49 @@
   "Go forward the count of revisions in the order they were made, across undo branches."
   (lambda (pane count) (helix/step-history! pane (max count 1))))
 
-;;; Buffer key → char offset of the buffer's last change.
+;;; Buffer value → char offset of the buffer's last change.
 (define helix/last-edits (hash))
 
-;;; Pane values of the buffers changed so far, most recently changed first.
+;;; The buffers changed so far, most recently changed first.
 (define helix/modified-buffers '())
 
 ;;; Where a hunk's change starts in the new text: its first changed word, else
 ;;; the column its first removed word had, else the start of its line.
-(define (helix/hunk-offset pane hunk)
+(define (helix/hunk-offset buffer hunk)
   (let* ((words (hashmap-ref hunk 'words))
          (new (if words (hashmap-ref words 'new) '()))
          (old (if words (hashmap-ref words 'old) '()))
-         (line (helix/clamp-line pane (hashmap-ref hunk 'new-start-line))))
+         (line (helix/clamp-line buffer (hashmap-ref hunk 'new-start-line))))
     (if (pair? new)
         (hashmap-ref (car new) 'start-char)
-        (+ (line->char-offset pane line)
+        (+ (line->char-offset buffer line)
            (if (pair? old)
-               (min (hashmap-ref (car old) 'start-char-col) (helix/line-length pane line))
+               (min (hashmap-ref (car old) 'start-char-col) (helix/line-length buffer line))
                0)))))
 
-(define (helix/forget-buffer pane)
-  (set! helix/last-edits (hashmap-delete helix/last-edits (buffer-key pane)))
+(define (helix/forget-buffer buffer)
+  (set! helix/last-edits (hashmap-delete helix/last-edits buffer))
   (set! helix/modified-buffers
-        (filter (lambda (other) (not (helix/same-buffer? other pane)))
+        (filter (lambda (other) (not (equal? other buffer)))
                 helix/modified-buffers)))
 
 ;;; A read-only view's refresh, such as `[messages]` taking a new entry, is
 ;;; not an edit.
 (register-hook! 'on-text-changed
-  (lambda (pane changes)
-    (unless (buffer-read-only? pane)
-      (helix/forget-buffer pane)
-      (set! helix/modified-buffers (cons pane helix/modified-buffers))
+  (lambda (buffer changes)
+    (unless (buffer-read-only? buffer)
+      (helix/forget-buffer buffer)
+      (set! helix/modified-buffers (cons buffer helix/modified-buffers))
       (when (pair? changes)
         (set! helix/last-edits
-              (hashmap-set helix/last-edits (buffer-key pane) (helix/hunk-offset pane (car changes))))))))
+              (hashmap-set helix/last-edits buffer (helix/hunk-offset buffer (car changes))))))))
 
 (register-hook! 'on-buffer-close helix/forget-buffer)
 
 (define-command! "helix/goto-last-modification"
   "Go to where the buffer was last changed."
   (lambda (pane)
-    (let ((offset (hashmap-ref/default helix/last-edits (buffer-key pane) #f)))
+    (let ((offset (hashmap-ref/default helix/last-edits (pane-buffer pane) #f)))
       (when offset
         (helix/goto-offset! pane (min offset (- (buffer-char-count pane) 1)))))))
 
@@ -808,7 +808,7 @@
          (lines (delete-duplicates
                   (map (lambda (sel)
                          (char-offset->line pane (edge (selection-anchor sel) (selection-head sel))))
-                       (buffer-selections pane))))
+                       (pane-selections pane))))
          (insert-at (lambda (line)
                       (if below
                           (helix/line-start-or-end pane (+ line 1))
@@ -856,7 +856,7 @@
   (edit-text! pane
     (map (lambda (range) (hash 'start-char (car range) 'end-char (cdr range) 'text ""))
          (helix/merge-ranges
-           (map (lambda (sel) (span (selection-head sel))) (buffer-selections pane))))))
+           (map (lambda (sel) (span (selection-head sel))) (pane-selections pane))))))
 
 ;;; From past the first non-blank, back to it; from it or before, back to the
 ;;; line start; from the line start, back over the line break before it.
@@ -911,7 +911,7 @@
   "Insert the word under the cursor."
   (lambda (pane)
     (let ((word (symbol-under-cursor pane)))
-      (unless (equal? word "") (paste-text! pane word)))))
+      (when word (paste-text! pane word)))))
 
 ;; ── Key bindings ──────────────────────────────────────────────────────────────
 
@@ -1099,7 +1099,7 @@
 ;; Another plugin's commands get keys only when that plugin is loaded, so a
 ;; config without it gets neither the keys nor an unknown-command warning for
 ;; each. A lazy plugin's declared commands count.
-(helix/bind-all! 'normal (filter (lambda (b) (command-exists? (cadr b))) helix/present-bindings))
+(helix/bind-all! 'normal (filter (lambda (b) (name-exists? (cadr b))) helix/present-bindings))
 
 ;; ── Ctrl keys ─────────────────────────────────────────────────────────────────
 ;; On a kitty terminal, a Ctrl key with no binding of its own runs the bare
@@ -1354,7 +1354,7 @@
                (edit-text! pane
                  (map (lambda (sel)
                         (hash 'start-char (selection-head sel) 'end-char (selection-head sel) 'text text))
-                      (buffer-selections pane)))))))))
+                      (pane-selections pane)))))))))
 
 (helix/define-typed! '("reset-diff-change" "diffget" "diffg")
   "Put back git's committed lines for each change a selection touches."
@@ -1365,7 +1365,7 @@
           (let* ((lines (map (lambda (sel)
                                (cons (char-offset->line pane (selection-start-char sel))
                                      (char-offset->line pane (- (selection-end-char sel) 1))))
-                             (buffer-selections pane)))
+                             (pane-selections pane)))
                  (touched (filter (lambda (hunk)
                                     (let ((start (hashmap-ref hunk 'new-start-line))
                                           (end (max (hashmap-ref hunk 'new-end-line)
@@ -1476,7 +1476,7 @@
 (helix/define-typed! '("character-info" "char")
   "Show the character under the cursor: its codepoints and UTF-8 bytes."
   (lambda (pane)
-    (let* ((sel (call! "stdlib/primary-selection" (buffer-selections pane)))
+    (let* ((sel (call! "stdlib/primary-selection" (pane-selections pane)))
            (text (if (= (selection-anchor sel) (selection-head sel))
                      (helix/selection-text pane sel)
                      (string (helix/char-at pane (selection-head sel)))))
@@ -1509,7 +1509,7 @@
   "Copy the messages of the diagnostics under the primary selection to the clipboard, or the register named."
   (lambda (pane arg)
     (let* ((register (or (helix/single-arg arg) "c"))
-           (sel (call! "stdlib/primary-selection" (buffer-selections pane)))
+           (sel (call! "stdlib/primary-selection" (pane-selections pane)))
            (start (selection-start-char sel))
            (end (selection-end-char sel))
            (messages (map (lambda (d) (hashmap-ref d 'message))
@@ -1524,7 +1524,7 @@
              (log! 'info (string-append "Yanked " (helix/count-noun (length messages) "diagnostic")
                                         " to register " register)))))))
 
-(when (command-exists? "lsp/format-document")
+(when (name-exists? "lsp/format-document")
   (helix/define-typed! '("format" "fmt")
     "Format the file with its language server."
     (lambda (pane) (call! "lsp/format-document" pane #f))))
