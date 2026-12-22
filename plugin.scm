@@ -277,7 +277,7 @@
 ;;; its last row, the scroll margin and the count less one, and names a line
 ;;; that is then kept clear of the margins.
 (define (helix/goto-window! pane count extend pick)
-  (let* ((view (viewport-range pane))
+  (let* ((view (pane-viewport-range pane))
          (top (hashmap-ref view 'start-line))
          (last-row (- (hashmap-ref view 'end-line) top 1))
          (margin (min (get-option "scroll-margin") (quotient last-row 2)))
@@ -318,7 +318,7 @@
 (define-command! "helix/extend-to-line-bounds"
   "Extend each selection to cover whole lines."
   (lambda (pane)
-    (unless (selections-linewise? pane)
+    (unless (pane-selections-linewise? pane)
       (let ((backward (not (find (lambda (sel) (>= (selection-head sel) (selection-anchor sel)))
                                  (pane-selections pane)))))
         (call! "select-line" pane #:extend #t)
@@ -581,7 +581,7 @@
     (helix/goto-change! pane (lambda (hunks line) (and (pair? hunks) (last hunks))))))
 
 (define (helix/goto-diagnostic! pane pick)
-  (let ((diagnostics (diagnostics-for-buffer pane)))
+  (let ((diagnostics (buffer-diagnostics pane)))
     (when (pair? diagnostics)
       (helix/goto-offset! pane (hashmap-ref (pick diagnostics) 'start-char)))))
 
@@ -604,7 +604,7 @@
                                 " " (string-map (lambda (ch) (if (char=? ch #\newline) #\space ch))
                                                 (hashmap-ref d 'message)))
                  (cons buffer (hashmap-ref d 'start-char))))
-         (diagnostics-for-buffer buffer))))
+         (buffer-diagnostics buffer))))
 
 (define (helix/goto-diagnostic-item payload place)
   (when payload
@@ -613,8 +613,8 @@
 (define (helix/diagnostics-picker! pane items)
   (if (null? items)
       (log! 'info "no diagnostics")
-      (picker! pane items (call! "stdlib/picker-keymap" helix/goto-diagnostic-item)
-               #:prompt "diagnostics: ")))
+      (picker-show! pane items (call! "stdlib/picker-keymap" helix/goto-diagnostic-item)
+                    #:prompt "diagnostics: ")))
 
 (define-command! "helix/diagnostics-picker"
   "Pick one of this buffer's diagnostics and go to it."
@@ -711,7 +711,7 @@
 ;;; its matches. `sift-within` reports a result that would leave no selection
 ;;; and changes nothing.
 (define (helix/filter-selections! pane label flags)
-  (prompt! pane label
+  (prompt-show! pane label
     (lambda (pattern)
       (when (and pattern (> (string-length pattern) 0))
         (call! "sift-within" pane (string-append flags pattern))))))
@@ -755,7 +755,7 @@
 (define (helix/output-after text out) (list text out ""))
 
 (define (helix/prompt-shell-output! pane label place)
-  (prompt! pane label
+  (prompt-show! pane label
     (lambda (command)
       (when command (helix/shell-output! pane command place)))))
 
@@ -1337,7 +1337,7 @@
         (let ((out (helix/run-shell arg)))
           (when out
             (if (> (string-length (string-trim-both out)) 0)
-                (show-popup! pane (string-trim-right out) #:kind 'scrollable)
+                (popup-show! pane (string-trim-right out) #:kind 'scrollable)
                 (log! 'info "Command run"))))
         (log! 'error "sh: name a shell command to run"))))
 
@@ -1516,7 +1516,7 @@
                           (filter (lambda (d)
                                     (and (< (hashmap-ref d 'start-char) end)
                                          (> (max (hashmap-ref d 'end-char) (+ (hashmap-ref d 'start-char) 1)) start)))
-                                  (diagnostics-for-buffer pane)))))
+                                  (buffer-diagnostics pane)))))
       (cond ((not (register-name? register)) (log! 'error (string-append "no register named " register)))
             ((null? messages) (log! 'error "No diagnostics under primary selection"))
             (else
