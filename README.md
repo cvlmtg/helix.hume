@@ -131,7 +131,7 @@ To stay on a release instead of the latest commit, pin its tag with `#:ref`:
 | Normal | `m r` + old + new | `helix/surround-replace` | Replace the surrounding pair for old with the pair for new |
 | Normal | `m i T` / `m a T` | `inner-test` / `around-test` | Test text object, with Helix's letter |
 | Normal | `m i e` / `m a e` | `inner-value` / `around-value` | Value text object, with Helix's letter |
-| Normal | `z z` / `z c`, `z t`, `z b` | `center-view-on-cursor`, `top-view-on-cursor`, `bottom-view-on-cursor` | Align the view |
+| Normal | `z z` / `z c`, `z t`, `z b` | `view-cursor-center`, `view-cursor-top`, `view-cursor-bottom` | Align the view |
 | Normal | `z` + `Ctrl-f`/`PageDown`, `Ctrl-b`/`PageUp`, `Ctrl-d`, `Ctrl-u` | `page-down`, `page-up`, `half-page-down`, `half-page-up` | Scroll |
 | Normal | `Ctrl-w` / `Space w` + `w`, `v`, `s`, `h`/`j`/`k`/`l` or arrows, `q`, `o` | `pane-focus-next`, `pane-vsplit`, `pane-split`, `pane-focus-*`, `pane-close`, `helix/pane-only` | Window mode; each letter also with `Ctrl` |
 | Normal | `Ctrl-w` / `Space w` + `f` / `F` | `helix/goto-file-hsplit` / `helix/goto-file-vsplit` | Open the path under the cursor in a stacked / side-by-side split |
@@ -235,7 +235,7 @@ same command on another key, the table names it. To get a key back, bind it in y
 | `m i i` | `select-last-insertion` | |
 | `m i` / `m a` + `u`, `v`, `l` | the test, value and line text objects | `T` and `e` for test and value |
 | `M M` | `select-uppercase-word` | |
-| `z j` / `z k` | `bottom-view-on-cursor` / `top-view-on-cursor` | `z b` / `z t` |
+| `z j` / `z k` | `view-cursor-bottom` / `view-cursor-top` | `z b` / `z t` |
 | `Ctrl-e` | `flip-selections` | `Alt-;` |
 | `Ctrl-r` | `redo` | `U` |
 | `Ctrl-s` | `decrement` | `Ctrl-x` |
