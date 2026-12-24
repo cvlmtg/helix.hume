@@ -61,7 +61,7 @@ expect default.scm $'\n' "i(<esc>" $'()\n'
 expect default.scm $'\n' ":toggle insert-auto-pairs<ret>i(<esc>" $'(\n'
 
 # :line-ending sets the line ending the buffer is written with.
-expect probes.scm $'a\n' ":line-ending crlf<ret>:test-option line-ending<ret>" $'crlfa\n'
+expect probes.scm $'a\n' ":line-ending crlf<ret>:test-option line-ending<ret>" $'crlfa\r\n'
 expect probes.scm $'a\n' ":line-ending crlf<ret>:line-ending lf<ret>:test-option line-ending<ret>" $'lfa\n'
 
 # :lang sets the language, here checked through its comment token.

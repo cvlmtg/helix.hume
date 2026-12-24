@@ -91,7 +91,7 @@ To stay on a release instead of the latest commit, pin its tag with `#:ref`:
 | Normal | `w` / `W` | `helix/next-word-start` / `helix/next-long-word-start` | From the cursor to the next word / WORD's start, then each next one with the whitespace after it |
 | Normal | `e` / `E` | `helix/next-word-end` / `helix/next-long-word-end` | From the cursor to its word / WORD's end, then each next one with the whitespace before it |
 | Normal | `b` / `B` | `helix/prev-word-start` / `helix/prev-long-word-start` | From the cursor back to its word / WORD's start, then each previous one |
-| Normal | `x` | `select-line`, always extending | Select the line, then grow by a line on each press |
+| Normal | `x` | `helix/extend-line-below` | Select the line, then grow by a line on each press |
 | Normal | `X` | `helix/extend-to-line-bounds` | Extend each selection to whole lines |
 | Normal | `f` / `F` | `helix/find-forward` / `helix/find-backward` | Select from the cursor through the next / previous char |
 | Normal | `t` / `T` | `helix/till-forward` / `helix/till-backward` | Select from the cursor up to the next / previous char |

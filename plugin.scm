@@ -312,6 +312,10 @@
   "Move up by buffer lines, not wrapped rows."
   (lambda (pane count extend) (call! "move-up" pane #:count (max count 1) #:extend extend)))
 
+(define-command! "helix/extend-line-below"
+  "Select the line, then grow the selection by a line on each press."
+  (lambda (pane count) (call! "select-line" pane #:count count #:extend #t)))
+
 ;;; Extending `select-line` widens each selection to its lines but leaves it
 ;;; forward; Helix keeps the direction, which only a flip of every selection
 ;;; can restore.
@@ -967,6 +971,7 @@
     ("g b" "helix/goto-window-bottom")
     ("g j" "helix/move-line-down")
     ("g k" "helix/move-line-up")
+    ("x" "helix/extend-line-below")
     ("X" "helix/extend-to-line-bounds")
     ("alt-u" "helix/earlier")
     ("alt-U" "helix/later")
@@ -1047,7 +1052,6 @@
 
 (for-each (lambda (key) (unbind-key! 'normal key)) helix/non-helix-keys)
 (helix/bind-all! 'normal helix/normal-bindings)
-(bind-key-extend! 'normal "x" "select-line")
 
 (define helix/window-bindings
   '(("w" "pane-focus-next")
@@ -1114,7 +1118,7 @@
 ;;; The root keys HUME binds and the plugin keeps.
 (define helix/hume-root-keys
   '("h" "j" "k" "l" "left" "right" "up" "down" "home" "end" "pageup" "pagedown"
-    "x" "%" "," "(" ")" "C" "_" "d" "J" "&" ">" "lt" "c" "y" "p" "P" "u" "U" "r"
+    "%" "," "(" ")" "C" "_" "d" "J" "&" ">" "lt" "c" "y" "p" "P" "u" "U" "r"
     "." "/" "?" "n" "N" "s" "|" ":" "i" "a" "I" "A" "o" "O"))
 
 ;;; The keys whose Ctrl form keeps HUME's binding: those Helix binds the same
